@@ -72,8 +72,10 @@ select = ["E", "F", "W", "I", "UP", "B"]
 "tests/legacy/*_tests.py" = ["E", "B", "UP", "I", "F401", "F841"]
 
 [tool.ruff.format]
-# the same original tests keep their original layout, so the formatter leaves them alone
-exclude = ["tests/legacy/*_tests.py"]
+# the same original tests keep their original layout, so the formatter leaves them alone.
+# Markdown is skipped too: ruff >= 0.17 formats code blocks in .md files, and the README's
+# examples have hand-aligned comments that it would squash
+exclude = ["tests/legacy/*_tests.py", "*.md"]
 
 [tool.mypy]
 # no python_version: numpy (pulled in by Biopython) ships stubs that need the
