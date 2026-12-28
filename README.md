@@ -132,7 +132,7 @@ logging.basicConfig(level=logging.INFO)
 
 ## Documentation
 
-The full documentation (a user guide, the API reference, notes on how it all works and a page of known quirks) lives in [`docs/`](https://github.com/alexholehouse/geeneus/tree/master/docs). To build it from a clone of the repository:
+The full documentation (a user guide, the API reference, notes on how it all works and a page of known quirks) is at **https://alexholehouse.github.io/geeneus/**. It's rebuilt from [`docs/`](https://github.com/alexholehouse/geeneus/tree/master/docs) every time master changes. To build it yourself from a clone of the repository:
 
 ```bash
 pip install ".[docs]"

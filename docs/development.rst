@@ -30,7 +30,7 @@ geeneus uses the standard ``src/`` layout:
    ├── LICENSE.txt
    ├── MANIFEST.in           # extra files for the source distribution
    ├── .readthedocs.yaml     # Read the Docs build settings
-   ├── .github/workflows/    # GitHub Actions: tests on Python 3.11-3.15, plus ruff and mypy
+   ├── .github/workflows/    # GitHub Actions: tests on Python 3.11-3.15, ruff and mypy, and publishing these docs
    ├── src/
    │   └── geeneus/          # the package itself
    │       ├── Proteome.py   # ProteinManager, the public API
@@ -92,7 +92,7 @@ Warnings are treated as errors, so a broken cross-reference fails the build.
 
 ``make doctest`` runs the examples against the live servers, so it needs a network connection and takes a minute or so. The examples are written with a placeholder email address. When they run it's replaced with ``GEENEUS_TEST_EMAIL`` (or no address at all, if that isn't set), so nothing made up ever gets sent to NCBI. Like the live tests, an example can start failing if a record changes upstream - when that happens, check the new value and update the example.
 
-The docs are set up to build on `Read the Docs <https://readthedocs.org/>`_ from ``.readthedocs.yaml`` in the repository root.
+Every push to master rebuilds the docs and publishes them to the homepage, https://alexholehouse.github.io/geeneus/ (that's ``.github/workflows/docs.yml``, which commits the built site to the ``gh-pages`` branch). They're also set up to build on `Read the Docs <https://readthedocs.org/>`_ from ``.readthedocs.yaml`` in the repository root, if that's ever switched on.
 
 
 Releasing

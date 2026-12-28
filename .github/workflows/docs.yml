@@ -1,0 +1,56 @@
+# Builds the Sphinx docs and publishes them as the GitHub Pages homepage
+# (https://alexholehouse.github.io/geeneus/) on every push to master, so the
+# homepage always matches the code. Pages serves the gh-pages branch, so each
+# build is committed there on top of what's already published (no force-push,
+# so the branch keeps its history).
+name: docs
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# one publish at a time, so two quick pushes can't race each other to gh-pages
+concurrency:
+  group: docs
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    name: build and publish the docs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install geeneus and its docs tools
+        run: python -m pip install ".[docs]"
+      - name: Build the docs (warnings are errors)
+        # doctrees go outside the site so they aren't published with it
+        run: python -m sphinx -W -b html -d "$RUNNER_TEMP/doctrees" docs "$RUNNER_TEMP/site"
+      - name: Check out the published site
+        uses: actions/checkout@v7
+        with:
+          ref: gh-pages
+          path: gh-pages
+      - name: Publish to gh-pages
+        working-directory: gh-pages
+        run: |
+          # swap the old site for the new build
+          git rm -rq .
+          cp -R "$RUNNER_TEMP/site/." .
+          # without this, Jekyll would skip Sphinx's _static and _sources folders
+          touch .nojekyll
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The published docs are already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Rebuild the docs from ${GITHUB_SHA::7}"
+          git push

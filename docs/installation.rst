@@ -40,6 +40,6 @@ Checking it worked
 .. code-block:: python
 
    import geeneus
-   print(geeneus.__version__)    # e.g. 0.2.0
+   print(geeneus.__version__)    # e.g. 0.2.1
 
 If that prints a version number you're good to go - head over to :doc:`quickstart`.

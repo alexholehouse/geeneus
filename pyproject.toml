@@ -34,7 +34,7 @@ dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "types-requests"]
 docs = ["sphinx>=7", "sphinx-rtd-theme>=2"]
 
 [project.urls]
-Homepage = "http://alexholehouse.github.io/Geeneus/"
+Homepage = "https://alexholehouse.github.io/geeneus/"
 Source = "https://github.com/alexholehouse/geeneus"
 
 [tool.setuptools.packages.find]

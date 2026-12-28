@@ -116,3 +116,16 @@ Major update - Python 3 modernisation, bug fixes and much better server etiquett
 (*) Tests ported to Python 3 and run with pytest. A new offline suite replays recorded server responses; the original live-server tests are marked 'network' (pytest -m network).
 
 (*) The repository now uses the standard src/ layout: the package lives in src/geeneus and the tests in tests/ (original live-server tests in tests/legacy). The tests are no longer installed as geeneus.test. Old release tarballs, build scripts and the stale deployment/ copy were removed.
+
+v 0.2.1 12/28/2026
+Gene loci, faster PDB lookups and merged UniProt accessions
+
+(+) New get_gene_locus() and batch_get_gene_locus() on ProteinManager say where a record's gene sits in the genome: its chromosome, cytogenetic band, and the 1-based start, stop and strand of each genomic location, looked up from NCBI Gene using the record's GeneID. A batch sends all its GeneIDs together (up to 200 per request), and loci are cached by GeneID so a gene's isoforms share one lookup (github issue 7).
+
+(+) PDB chain IDs (e.g. 1ABC_A) in a batch are now translated to NCBI accessions together, up to 200 per request, rather than with one request each (github issue 9). Bare PDB entry IDs (e.g. 1ABC) are still looked up one at a time.
+
+(*) Fixed UniProt lookups for old accessions that have since been merged into another entry (e.g. B4DY49, now part of P42685). These came back empty unless the new entry's accession happened to be in the same batch; they're now found with a search on UniProt's secondary accessions. An accession that was split across several entries (e.g. P62988) can't be resolved to one, so it's left missing with a warning.
+
+(*) The docs are now published at https://alexholehouse.github.io/geeneus/ and rebuilt on every push to master, and the package's homepage link points there (the repository was renamed from Geeneus to geeneus).
+
+(*) Fixed the legacy live tests: one hung forever retrying a retired UniProt API, and the rest had gone stale as records changed upstream.
