@@ -12,6 +12,11 @@ from Bio import Entrez
 
 from geeneus.backend import Networking
 
+# The bare https://eutils.ncbi.nlm.nih.gov/entrez/eutils/ folder now answers
+# HTTP 400 (checked December 2026), so we ask einfo, the lightest real utility.
+# Source: https://www.ncbi.nlm.nih.gov/books/NBK25499/ (EInfo)
+NCBI_EINFO_URL = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/einfo.fcgi"
+
 class TestNetworkingFunctions(unittest.TestCase):
 
     # Build manager object for all tests here
@@ -26,7 +31,7 @@ class TestNetworkingFunctions(unittest.TestCase):
 
     def test_NCBI_is_up(self):
         try:
-            self.assertEqual(200, urllib.request.urlopen("http://eutils.ncbi.nlm.nih.gov/entrez/eutils/").getcode())
+            self.assertEqual(200, urllib.request.urlopen(NCBI_EINFO_URL).getcode())
         except IOError:
             self.fail("Unable to connect to the eutils base connection")
 

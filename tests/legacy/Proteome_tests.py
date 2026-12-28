@@ -165,10 +165,12 @@ class TestProteomeFunctions(unittest.TestCase):
 
     def test_batch_get_variants(self):
         IDLIST = ["Q99439", "Q86UX7"]
+        # Q86UX7 gained its first natural variant (Q599S, in LAD3) when its
+        # record was updated on 04-NOV-2026
         self.assertEqual(0, len(self.manager_cacheOff.batch_get_variants(IDLIST)["Q99439"]))
-        self.assertEqual(0, len(self.manager_cacheOff.batch_get_variants(IDLIST)["Q86UX7"]))
+        self.assertEqual(1, len(self.manager_cacheOff.batch_get_variants(IDLIST)["Q86UX7"]))
         self.assertEqual(0, len(self.manager_cacheOn.batch_get_variants(IDLIST)["Q99439"]))
-        self.assertEqual(0, len(self.manager_cacheOn.batch_get_variants(IDLIST)["Q86UX7"]))
+        self.assertEqual(1, len(self.manager_cacheOn.batch_get_variants(IDLIST)["Q86UX7"]))
 
     def test_batch_get_protein_name(self):
         IDLIST = ["Q08AM6", "P35582"]
@@ -179,7 +181,9 @@ class TestProteomeFunctions(unittest.TestCase):
 
     def test_Uniprot_fallback(self):
         IDLIST = ["P42858", "A6NC57"]
-        self.assertEqual("Huntingtin; AltName: Full=Huntington disease protein; Short=HD protein", self.manager_cacheOn.batch_get_protein_name(IDLIST)["P42858"])
+        # P42858's name gained the "Contains:" chain when its record was
+        # updated on 04-NOV-2026
+        self.assertEqual("Huntingtin; AltName: Full=Huntington disease protein; Short=HD protein; Contains: RecName: Full=Huntingtin, myristoylated N-terminal fragment", self.manager_cacheOn.batch_get_protein_name(IDLIST)["P42858"])
         self.assertEqual("Ankyrin repeat domain-containing protein 62", self.manager_cacheOn.batch_get_protein_name(IDLIST)["A6NC57"])
 
 

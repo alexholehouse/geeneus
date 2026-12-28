@@ -19,7 +19,7 @@ class TestProteinParserFunctions(unittest.TestCase):
 
         self.assertTrue(not self.ParserObject.error())
 
-        self.seqAB29246 = "msepagdvrqnpcgskacrrlfgpvdseqlsrdcdalmagciqearerwnfdfvtetplegdfawervrglglpklylptgprrgrdelgggrrpgtspallqgtaeedhvdlslsctlvprsgeqaegspggpgdsqgrkrrqtsmtdfyhskrrlifskrkp"
+        self.seqAAB29246 = "msepagdvrqnpcgskacrrlfgpvdseqlsrdcdalmagciqearerwnfdfvtetplegdfawervrglglpklylptgprrgrdelgggrrpgtspallqgtaeedhvdlslsctlvprsgeqaegspggpgdsqgrkrrqtsmtdfyhskrrlifskrkp"
         self.seq1842230 = "meepqsdlsielplsqetfsdlwkllppnnvlstlpssdsieelflsenvtgwledsggalqgvaaaaastaedpvtetpapvasapatpwplsssvpsyktfqgdygfrlgflhsgtaksvtctyspslnklfcqlaktcpvqlwvnstpppgtrvramaiykklqymtevvrrcphherssegdslappqhlirvegnlhaeylddkqtfrhsvvvpyeppevgsdcttihynymcnsscmggmnrrpiltiitledpsgnllgrnsfevricacpgrdrrteeknfqkkgepcpelppksakralptntssspppkkktldgeyftlkirgherfkmfqelnealelkdaqaskgsedngahssylkskkgqsasrlkklmikregpdsd"
 
     def test_get_protein_sequence(self):
@@ -73,7 +73,12 @@ class TestProteinParserFunctions(unittest.TestCase):
             print(self.ParserObject.get_other_accessions(IDLIST[i]))
 
 
-        self.assertEqual(104, self.ParserObject.datastore_size())
+        # Checked December 2026: 112 of the 133 IDs are found (the 18 IPI IDs,
+        # PAXI_HUMAN and SDPR_HUMAN aren't accessions, and UniProt deleted
+        # B3KR49). The 8 isoform IDs like Q96QD8-1 share their parent's record,
+        # P07355-2's parent P07355 gets a record of its own, and B3KR49 is
+        # remembered as not found: 112 - 8 + 1 + 1 = 106. (It was 104 in 2015.)
+        self.assertEqual(106, self.ParserObject.datastore_size())
 
 
     def test_get_variants(self):

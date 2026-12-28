@@ -53,7 +53,9 @@ class TestUniprotAPIFunctions(unittest.TestCase):
         self.UAPI.getProteinObjectFromUniProt(datastore, "P01889")
 
         self.assertEqual(datastore["Q9Y6Z4"].get_protein_name(), "Putative uncharacterized protein KIF25-AS1")
-        self.assertEqual(datastore["P01889"].get_protein_name(), "HLA class I histocompatibility antigen, B-7 alpha chain")
+        # UniProt renamed P01889 from "..., B-7 alpha chain" (checked December 2026;
+        # entry last updated 2026-11-04)
+        self.assertEqual(datastore["P01889"].get_protein_name(), "HLA class I histocompatibility antigen, B alpha chain")
 
 
     def test_get_protein_sequence(self):
