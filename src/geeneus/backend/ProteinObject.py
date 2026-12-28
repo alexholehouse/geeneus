@@ -356,8 +356,8 @@ class ProteinObject:
             Viral host or ``"N/A"``.
         domains : list of dict or None
             Pfam domains, or None if they haven't been fetched yet.
-        isoforms : dict of str to [name, sequence]
-            Isoforms keyed by isoform ID.
+        isoforms : dict of str to list of str
+            Isoforms keyed by isoform ID, each as ``[name, sequence]``.
         variants : list of dict
             Variant dictionaries.
         pfam_short_names : dict of str to str, optional
