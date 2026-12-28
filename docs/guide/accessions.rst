@@ -128,7 +128,7 @@ Both IDs share one cached record, so asking for ``P42685-2`` after ``P42685`` co
 PDB chains
 ----------
 
-PDB IDs aren't protein database accessions, so geeneus first asks NCBI's search which protein a PDB chain corresponds to, then fetches that protein. The translation is cached, so it only happens once per ID:
+PDB IDs aren't protein database accessions, so geeneus first asks NCBI which protein a PDB chain corresponds to, then fetches that protein. Batch functions translate all their chains together (up to 200 per request), so a long list of PDB chains doesn't cost a request each. The translation is cached, so it only happens once per ID:
 
 >>> manager.get_protein_name("2YMB_A")
 'Chain A, MIT DOMAIN-CONTAINING PROTEIN 1'

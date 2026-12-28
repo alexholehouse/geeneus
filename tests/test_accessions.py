@@ -15,6 +15,7 @@ from geeneus.backend.Accessions import (
     UNKNOWN_CODE,
     ID_type,
     classify_accession,
+    is_pdb_chain,
     is_uniprot_code,
     ncbi_query_id,
     strip_uniprot_isoform,
@@ -74,6 +75,16 @@ def test_is_uniprot_code() -> None:
     assert is_uniprot_code(UNIPROT_CODE)
     assert is_uniprot_code(UNIPROT_IN_NCBI_CODE)
     assert not is_uniprot_code(REFSEQ_CODE)
+
+
+def test_is_pdb_chain_only_accepts_unversioned_chain_ids() -> None:
+    assert is_pdb_chain("2YMB_A")
+    assert is_pdb_chain("2ymb_a")
+    # esummary can't translate bare entry IDs or versioned chains
+    assert not is_pdb_chain("2YMB")
+    assert not is_pdb_chain("2YMB_A.1")
+    assert not is_pdb_chain("NP_002736")
+    assert not is_pdb_chain("1842230")
 
 
 def test_strip_version() -> None:

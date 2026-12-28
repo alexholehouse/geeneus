@@ -21,6 +21,11 @@ def make_parser(server: ReplayServer, **kwargs: Any) -> ProteinRequestParser:
     return ProteinRequestParser(None, http=server, **kwargs)
 
 
+def ncbi_utilities_called(server: ReplayServer) -> list[str]:
+    """The E-utilities the server was asked for, in order (e.g. ``["esummary.fcgi", "efetch.fcgi"]``)."""
+    return [call.url.rsplit("/", 1)[-1] for call in server.calls_to("NCBI")]
+
+
 # --------------------------------------------------------------------------
 # Matching NCBI replies to requests
 
@@ -188,6 +193,70 @@ def test_pdb_ids_are_translated_once(replay_server: ReplayServer) -> None:
 
     esearches = [call for call in replay_server.calls if call.url.endswith("esearch.fcgi")]
     assert [call.fields["term"] for call in esearches] == ["1ABC_A", "1ABC"]
+
+
+def test_batches_translate_pdb_chains_together(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server)
+
+    gene_names = parser.batchFetch(parser.get_gene_name, ["1ABC_A", "1ABC_B", "NP_005566"])
+
+    assert dict(gene_names) == {"1ABC_A": "FRK", "1ABC_B": "MAPK1", "NP_005566": "LNPEP"}
+    # one request to translate both chains, one to fetch all three records
+    assert ncbi_utilities_called(replay_server) == ["esummary.fcgi", "efetch.fcgi"]
+    assert replay_server.calls[0].fields["id"] == "1ABC_A,1ABC_B"
+
+
+def test_batch_pdb_translations_are_cached(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server)
+
+    parser.batchFetch(parser.get_sequence, ["1ABC_A", "1ABC_B"])
+    parser.batchFetch(parser.get_sequence, ["1ABC_A", "1ABC_B"])
+    parser.get_sequence("1ABC_B")
+
+    assert ncbi_utilities_called(replay_server) == ["esummary.fcgi", "efetch.fcgi"]
+    assert parser.translate_Asc2GI("1ABC_B") == "66932916"
+
+
+def test_pdb_chains_are_translated_in_batches_of_ncbi_batch_size(
+    replay_server: ReplayServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ProteinParser, "NCBI_BATCH_SIZE", 1)
+    parser = make_parser(replay_server)
+
+    parser.prefetch(["1ABC_A", "1ABC_B"])
+
+    esummaries = [call.fields["id"] for call in replay_server.calls if call.url.endswith("esummary.fcgi")]
+    assert esummaries == ["1ABC_A", "1ABC_B"]
+
+
+def test_unknown_pdb_chains_in_a_batch_arent_searched_one_by_one(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server)
+
+    sequences = parser.batchFetch(parser.get_sequence, ["9ZZZ_Q", "9ZZZ_R"])
+
+    assert dict(sequences) == {"9ZZZ_Q": None, "9ZZZ_R": None}
+    assert ncbi_utilities_called(replay_server) == ["esummary.fcgi"]
+
+
+def test_an_ncbi_outage_doesnt_send_pdb_chains_one_by_one(replay_server: ReplayServer) -> None:
+    replay_server.ncbi_down = True
+    parser = make_parser(replay_server)
+
+    sequences = parser.batchFetch(parser.get_sequence, ["1ABC_A", "1ABC_B"])
+
+    assert dict(sequences) == {"1ABC_A": None, "1ABC_B": None}
+    assert ncbi_utilities_called(replay_server) == ["esummary.fcgi"]
+
+
+def test_bare_pdb_ids_in_a_batch_are_searched_once(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server)
+
+    sequences = parser.batchFetch(parser.get_sequence, ["1ABC"])
+
+    # esummary can't translate a bare entry ID, so it goes to esearch (which
+    # finds two chains, so it can't be resolved), but only once
+    assert sequences["1ABC"] is None
+    assert ncbi_utilities_called(replay_server) == ["esearch.fcgi"]
 
 
 def test_domains_for_uniprot_records_are_fetched_lazily(replay_server: ReplayServer) -> None:

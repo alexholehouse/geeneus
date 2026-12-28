@@ -7,6 +7,8 @@ services (in ``tests/data``) and mimicking the behaviour that matters:
 * NCBI efetch silently leaves out IDs it doesn't know and returns a record
   once per time it's requested, but answers HTTP 400 with an
   ``<eFetchResult><ERROR>`` document when *none* of the IDs can be retrieved;
+* NCBI esummary flags each unknown ID with an ``<ERROR>`` but still returns
+  the summaries it did find;
 * UniProt's accessions endpoint silently leaves out unknown accessions, but
   rejects the whole request (HTTP 400) if any accession is malformed;
 * InterPro answers HTTP 204 when a protein has no Pfam matches.
@@ -65,6 +67,15 @@ ESEARCH_TEMPLATE = (
 # esearch answers used by the PDB-translation tests. The GI is a real one from
 # the NCBI fixtures (P42685) so the follow-up efetch has something to return.
 ESEARCH_ANSWERS = {"1ABC_A": ["1169745"], "1ABC": ["1169745", "66932916"]}
+
+# esummary answers used by the batch PDB-translation tests: chain A of the
+# made-up 1ABC is P42685 (as above) and chain B is NP_002736
+ESUMMARY_ANSWERS = {"1ABC_A": "1169745", "1ABC_B": "66932916"}
+ESUMMARY_HEADER = (
+    '<?xml version="1.0" encoding="UTF-8" ?>\n'
+    '<!DOCTYPE eSummaryResult PUBLIC "-//NLM//DTD esummary v1 20041029//EN" '
+    '"https://eutils.ncbi.nlm.nih.gov/eutils/dtd/20041029/esummary-v1.dtd">\n'
+)
 
 
 def present(value: T | None) -> T:
@@ -191,6 +202,8 @@ class ReplayServer(HttpClient):
             return self._efetch(fields["id"].split(","))
         if url == EUTILS_BASE_URL + "esearch.fcgi":
             return self._esearch(fields["term"])
+        if url == EUTILS_BASE_URL + "esummary.fcgi":
+            return self._esummary(fields["id"].split(","))
         if url == UNIPROT_ACCESSIONS_URL:
             return self._uniprot(fields["accessions"].split(","))
         if "/interpro/api/entry/pfam/protein/uniprot/" in url:
@@ -223,6 +236,27 @@ class ReplayServer(HttpClient):
         ids = ESEARCH_ANSWERS.get(term, [])
         id_elements = "".join(f"<Id>{uid}</Id>" for uid in ids)
         body = ESEARCH_TEMPLATE.format(count=len(ids), ids=id_elements, term=term)
+        return make_response(200, body.encode())
+
+    def _esummary(self, ids: list[str]) -> requests.Response:
+        """NCBI esummary: an ``<ERROR>`` for each unknown ID, alongside the summaries it found."""
+        if self.ncbi_down:
+            raise NetworkError("NCBI request failed after 4 attempt(s): HTTP 503", 503)
+
+        errors = []
+        summaries = []
+        # NCBI reports where each unknown ID starts in the comma-joined id list
+        position = 0
+        for requested in ids:
+            uid = ESUMMARY_ANSWERS.get(requested.upper())
+            if uid is None:
+                errors.append(f"<ERROR>Invalid uid {requested} at position= {position}</ERROR>")
+            else:
+                accession_item = f'<Item Name="AccessionVersion" Type="String">{requested.upper()}</Item>'
+                summaries.append(f"<DocSum><Id>{uid}</Id>{accession_item}</DocSum>")
+            position += len(requested) + 1
+
+        body = ESUMMARY_HEADER + "<eSummaryResult>" + "".join(errors + summaries) + "</eSummaryResult>"
         return make_response(200, body.encode())
 
     def _uniprot(self, accessions: list[str]) -> requests.Response:

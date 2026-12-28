@@ -11,7 +11,7 @@ The accession is upper-cased and classified by its format (see :doc:`accessions`
 
 Two kinds of accession get translated before anything else:
 
-* **PDB IDs** are looked up with NCBI's esearch to find the matching protein's GI. Translations are cached, so each PDB ID is only searched once.
+* **PDB IDs** are translated into the matching protein's GI. A batch sends all its PDB chains (like ``2YMB_A``) to NCBI's esummary together, up to 200 per request. A single lookup, or a bare entry ID like ``2YMB``, goes to NCBI's esearch instead. Translations are cached, so each PDB ID is only looked up once.
 * **UniProt isoform IDs** (``P42685-2``) are trimmed to the canonical accession, so they share its record.
 
 The result is the key the record is stored under in the datastore.

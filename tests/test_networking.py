@@ -25,9 +25,11 @@ from geeneus.backend.Networking import (
     backoff_delay_s,
     get_rate_limiter,
     parse_entrez_xml,
+    parse_esummary_accession_uids,
     parse_retry_after,
 )
 from tests.conftest import (
+    DATA_DIR,
     ESEARCH_TEMPLATE,
     NOTHING_RETRIEVED_REPLY,
     FakeClock,
@@ -37,6 +39,14 @@ from tests.conftest import (
 
 # a rate fast enough that tests using the real clock barely wait
 FAST_REQUESTS_PER_SECOND = 50.0
+
+# esummary's reply (recorded December 2026) for 2YMB_A, 4HHB_A, 4HHB_B, 1UBQ (a
+# bare entry ID, which esummary can't take) and 9ZZZ_Q (no such chain)
+ESUMMARY_REPLY = (DATA_DIR / "ncbi_esummary_pdb.xml").read_bytes()
+ESUMMARY_UIDS = {"2YMB_A": "409973655", "4HHB_A": "231022", "4HHB_B": "231023"}
+
+# cuts the recorded esummary reply off partway through its first summary
+ESUMMARY_TRUNCATED_LENGTH = 400
 
 
 @pytest.fixture
@@ -255,6 +265,39 @@ def test_ncbi_client_identifies_itself() -> None:
 def test_ncbi_client_reads_nothing_retrieved_as_no_records() -> None:
     http = QueuedHttp([make_response(400, NOTHING_RETRIEVED_REPLY.encode())])
     assert NcbiClient(http, email=None).efetch_protein_records(["NP_999999999"]) == []
+
+
+def test_parse_esummary_reads_past_unknown_ids() -> None:
+    assert parse_esummary_accession_uids(ESUMMARY_REPLY) == ESUMMARY_UIDS
+
+
+def test_parse_esummary_flags_truncated_replies_as_unreadable() -> None:
+    with pytest.raises(UnreadableResponseError):
+        parse_esummary_accession_uids(ESUMMARY_REPLY[:ESUMMARY_TRUNCATED_LENGTH])
+
+
+def test_parse_esummary_raises_on_other_ncbi_errors() -> None:
+    error_reply = ESUMMARY_REPLY.replace(b"Invalid uid 1UBQ", b"Database is not supported")
+    with pytest.raises(NetworkError, match="Database is not supported") as raised:
+        parse_esummary_accession_uids(error_reply)
+    # a definite answer from NCBI, so not something to retry
+    assert not isinstance(raised.value, UnreadableResponseError)
+
+
+def test_ncbi_client_sends_esummary_ids_together_and_retries_truncated_replies() -> None:
+    truncated = make_response(200, ESUMMARY_REPLY[:ESUMMARY_TRUNCATED_LENGTH])
+    http = QueuedHttp([truncated, make_response(200, ESUMMARY_REPLY)])
+
+    uids = NcbiClient(http, email=None).esummary_protein_uids(["2YMB_A", "4HHB_A", "4HHB_B", "1UBQ", "9ZZZ_Q"])
+
+    assert uids == ESUMMARY_UIDS
+    assert [fields["id"] for fields in http.sent_fields] == ["2YMB_A,4HHB_A,4HHB_B,1UBQ,9ZZZ_Q"] * 2
+
+
+def test_ncbi_client_skips_empty_esummary_requests() -> None:
+    http = QueuedHttp([])
+    assert NcbiClient(http, email=None).esummary_protein_uids([]) == {}
+    assert http.sent_fields == []
 
 
 def test_ncbi_client_raises_on_http_errors() -> None:

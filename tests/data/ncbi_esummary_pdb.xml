@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE eSummaryResult PUBLIC "-//NLM//DTD esummary v1 20041029//EN" "https://eutils.ncbi.nlm.nih.gov/eutils/dtd/20041029/esummary-v1.dtd">
+<eSummaryResult>
+	<ERROR>Invalid uid 1UBQ at position= 20</ERROR>
+	<ERROR>Invalid uid 9ZZZ_Q at position= 25</ERROR>
+<DocSum>
+	<Id>409973655</Id>
+	<Item Name="Caption" Type="String">2YMB_A</Item>
+	<Item Name="Title" Type="String">Chain A, MIT DOMAIN-CONTAINING PROTEIN 1</Item>
+	<Item Name="Extra" Type="String">gi|409973655|pdb|2YMB|A[409973655]</Item>
+	<Item Name="Gi" Type="Integer">409973655</Item>
+	<Item Name="CreateDate" Type="String">2012/10/08</Item>
+	<Item Name="UpdateDate" Type="String">2023/12/20</Item>
+	<Item Name="Flags" Type="Integer"></Item>
+	<Item Name="TaxId" Type="Integer">9606</Item>
+	<Item Name="Length" Type="Integer">257</Item>
+	<Item Name="Status" Type="String">live</Item>
+	<Item Name="ReplacedBy" Type="String"></Item>
+	<Item Name="Comment" Type="String"><![CDATA[  ]]></Item>
+	<Item Name="AccessionVersion" Type="String">2YMB_A</Item>
+</DocSum>
+
+<DocSum>
+	<Id>231022</Id>
+	<Item Name="Caption" Type="String">4HHB_A</Item>
+	<Item Name="Title" Type="String">Chain A, Hemoglobin subunit alpha</Item>
+	<Item Name="Extra" Type="String">gi|231022|pdb|4HHB|A[231022]</Item>
+	<Item Name="Gi" Type="Integer">231022</Item>
+	<Item Name="CreateDate" Type="String">1984/03/07</Item>
+	<Item Name="UpdateDate" Type="String">2024/05/22</Item>
+	<Item Name="Flags" Type="Integer"></Item>
+	<Item Name="TaxId" Type="Integer">9606</Item>
+	<Item Name="Length" Type="Integer">141</Item>
+	<Item Name="Status" Type="String">live</Item>
+	<Item Name="ReplacedBy" Type="String"></Item>
+	<Item Name="Comment" Type="String"><![CDATA[  ]]></Item>
+	<Item Name="AccessionVersion" Type="String">4HHB_A</Item>
+</DocSum>
+
+<DocSum>
+	<Id>231023</Id>
+	<Item Name="Caption" Type="String">4HHB_B</Item>
+	<Item Name="Title" Type="String">Chain B, Hemoglobin subunit beta</Item>
+	<Item Name="Extra" Type="String">gi|231023|pdb|4HHB|B[231023]</Item>
+	<Item Name="Gi" Type="Integer">231023</Item>
+	<Item Name="CreateDate" Type="String">1984/03/07</Item>
+	<Item Name="UpdateDate" Type="String">2024/05/22</Item>
+	<Item Name="Flags" Type="Integer"></Item>
+	<Item Name="TaxId" Type="Integer">9606</Item>
+	<Item Name="Length" Type="Integer">146</Item>
+	<Item Name="Status" Type="String">live</Item>
+	<Item Name="ReplacedBy" Type="String"></Item>
+	<Item Name="Comment" Type="String"><![CDATA[  ]]></Item>
+	<Item Name="AccessionVersion" Type="String">4HHB_B</Item>
+</DocSum>
+
+</eSummaryResult>

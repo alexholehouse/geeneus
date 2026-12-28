@@ -13,8 +13,8 @@ Three things live here:
 * ``HttpClient`` - a ``requests.Session`` wrapper that applies the rate limit,
   sets timeouts, and retries transient failures with exponential backoff
   (honouring any ``Retry-After`` header the server sends).
-* ``NcbiClient`` - the NCBI E-utilities calls geeneus needs (efetch and
-  esearch on the protein database).
+* ``NcbiClient`` - the NCBI E-utilities calls geeneus needs (efetch, esearch
+  and esummary on the protein database).
 """
 
 import email.utils
@@ -23,10 +23,11 @@ import logging
 import math
 import threading
 import time
+import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Any, Final, TypeVar
 
 import requests
 from Bio import Entrez
@@ -35,6 +36,8 @@ from Bio.Entrez.Parser import CorruptedXMLError, NotXMLError
 from .._version import __version__
 
 logger = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 # ---------------------------------------------------------------------------
 # Rate limits
@@ -98,6 +101,11 @@ NCBI_TOOL_NAME: Final = "geeneus"
 # a request can be retrieved: then it answers HTTP 400 with an
 # <eFetchResult><ERROR> document instead (observed December 2026).
 NCBI_NOTHING_RETRIEVED_MARKERS: Final = (b"<eFetchResult>", b"<ERROR>")
+
+# esummary flags each ID it doesn't recognise with "<ERROR>Invalid uid 1UBQ at
+# position= 20</ERROR>", alongside the summaries for the IDs it did recognise,
+# and still answers HTTP 200 (observed December 2026)
+NCBI_UNKNOWN_ID_ERROR_PREFIX: Final = "Invalid uid"
 
 
 @dataclass(frozen=True)
@@ -446,6 +454,52 @@ def parse_entrez_xml(content: bytes) -> Any:
         raise NetworkError(f"NCBI reported an error: {error}") from error
 
 
+def parse_esummary_accession_uids(content: bytes) -> dict[str, str]:
+    """Read the accession -> UID pairs out of an esummary XML reply.
+
+    We can't use Biopython's parser here. esummary flags each unknown ID with
+    an ``<ERROR>`` next to the summaries it did find, and Biopython raises as
+    soon as it meets one, throwing the good summaries away with it.
+
+    Parameters
+    ----------
+    content : bytes
+        Raw esummary (version 1.0) response body.
+
+    Returns
+    -------
+    dict of str to str
+        Upper-case accession.version (as NCBI gives it, e.g. ``"2YMB_A"``)
+        -> UID (GI). IDs NCBI didn't recognise are left out.
+
+    Raises
+    ------
+    UnreadableResponseError
+        If the body isn't an esummary XML document (e.g. a truncated download).
+    NetworkError
+        If NCBI reports any error other than an unknown ID.
+    """
+    try:
+        root = ET.fromstring(content)
+    except ET.ParseError as error:
+        raise UnreadableResponseError(f"NCBI returned unreadable XML: {error}") from error
+    if root.tag != "eSummaryResult":
+        raise UnreadableResponseError(f"Expected an eSummaryResult from NCBI, got <{root.tag}>")
+
+    error_messages = [(element.text or "").strip() for element in root.iter("ERROR")]
+    unexpected_errors = [message for message in error_messages if not message.startswith(NCBI_UNKNOWN_ID_ERROR_PREFIX)]
+    if unexpected_errors:
+        raise NetworkError(f"NCBI reported an error: {'; '.join(unexpected_errors)}")
+
+    accession_uids = {}
+    for summary in root.iter("DocSum"):
+        uid = (summary.findtext("Id") or "").strip()
+        accession = (summary.findtext("Item[@Name='AccessionVersion']") or "").strip().upper()
+        if uid and accession:
+            accession_uids[accession] = uid
+    return accession_uids
+
+
 class NcbiClient:
     """NCBI E-utilities access for the protein database.
 
@@ -520,7 +574,7 @@ class NcbiClient:
             )
         return response.content
 
-    def _parsed_request(self, method: str, utility: str, fields: Mapping[str, str]) -> Any:
+    def _parsed_request(self, method: str, utility: str, fields: Mapping[str, str], parse: Callable[[bytes], T]) -> T:
         """Call an E-utility and parse the XML reply, retrying unreadable replies.
 
         Parameters
@@ -531,11 +585,15 @@ class NcbiClient:
             E-utility name, e.g. ``"efetch.fcgi"``.
         fields : mapping of str to str
             Utility-specific parameters.
+        parse : callable
+            Turns the raw body into a result, raising ``UnreadableResponseError``
+            for a body that might come through intact if we ask again (e.g.
+            ``parse_entrez_xml``).
 
         Returns
         -------
-        Any
-            Parsed Entrez structure.
+        T
+            Whatever ``parse`` returns.
 
         Raises
         ------
@@ -548,7 +606,7 @@ class NcbiClient:
         for attempt in range(1, total_attempts + 1):
             content = self._request(method, utility, fields)
             try:
-                return parse_entrez_xml(content)
+                return parse(content)
             except UnreadableResponseError as error:
                 # a truncated body is a transient failure, so it's worth asking again
                 if attempt == total_attempts:
@@ -616,7 +674,7 @@ class NcbiClient:
         if not ids:
             return []
         try:
-            records = self._parsed_request("POST", "efetch.fcgi", self._efetch_fields(ids))
+            records = self._parsed_request("POST", "efetch.fcgi", self._efetch_fields(ids), parse_entrez_xml)
         except NcbiNothingRetrievedError:
             # same meaning as unknown IDs being left out of a normal reply
             return []
@@ -640,8 +698,38 @@ class NcbiClient:
         NetworkError
             If the request fails.
         """
-        result = self._parsed_request("GET", "esearch.fcgi", {"db": "protein", "term": term})
+        result = self._parsed_request("GET", "esearch.fcgi", {"db": "protein", "term": term}, parse_entrez_xml)
         return [str(uid) for uid in result["IdList"]]
+
+    def esummary_protein_uids(self, accessions: Sequence[str]) -> dict[str, str]:
+        """Look up the UIDs (GIs) of a set of protein accessions in one request.
+
+        This is how a batch of PDB chains gets translated with one request
+        instead of an esearch each. Note that esummary only takes exact
+        accession.versions: bare PDB entry IDs and versioned PDB chains come
+        back as unknown.
+
+        Parameters
+        ----------
+        accessions : sequence of str
+            Accessions, e.g. ``["2YMB_A", "4HHB_B"]``. Sent by POST, so keep
+            each request to a couple of hundred at most.
+
+        Returns
+        -------
+        dict of str to str
+            Upper-case accession.version, as NCBI writes it -> UID. Accessions
+            NCBI doesn't recognise are left out.
+
+        Raises
+        ------
+        NetworkError
+            If the request fails or NCBI reports anything other than unknown IDs.
+        """
+        if not accessions:
+            return {}
+        fields = {"db": "protein", "id": ",".join(accessions)}
+        return self._parsed_request("POST", "esummary.fcgi", fields, parse_esummary_accession_uids)
 
 
 class Networking:

@@ -65,6 +65,12 @@ GI_PATTERN: Final = re.compile(r"^(?:GI\|?)?\d+$")
 # suffix (e.g. 2YMB_A). Source: https://www.wwpdb.org/documentation/file-format
 PDB_PATTERN: Final = re.compile(r"^\d[A-Z0-9]{3}(?:_[A-Z0-9]{1,4})?$")
 
+# A PDB chain exactly as NCBI's protein database names it (entry, underscore,
+# chain, no version). Only these can be translated to GIs in batches: esummary
+# rejects bare entry IDs (2YMB) and versioned chains (2YMB_A.1) as invalid
+# (checked December 2026).
+PDB_CHAIN_PATTERN: Final = re.compile(r"^\d[A-Z0-9]{3}_[A-Z0-9]{1,4}$")
+
 # UniProtKB accession format, with an optional isoform suffix (e.g. P12345-2).
 # Source: https://www.uniprot.org/help/accession_numbers
 UNIPROT_PATTERN: Final = re.compile(
@@ -196,6 +202,24 @@ def is_uniprot_code(code: int) -> bool:
         True for ``UNIPROT_IN_NCBI_CODE`` and ``UNIPROT_CODE``.
     """
     return code in (UNIPROT_IN_NCBI_CODE, UNIPROT_CODE)
+
+
+def is_pdb_chain(accession: str) -> bool:
+    """Return True if an accession is an unversioned PDB chain ID like ``2YMB_A``.
+
+    Parameters
+    ----------
+    accession : str
+        Any accession. Case and surrounding whitespace are ignored, but a
+        ``.version`` suffix isn't: versioned chains don't count.
+
+    Returns
+    -------
+    bool
+        True if it matches ``PDB_CHAIN_PATTERN``, so NCBI's esummary can
+        translate it.
+    """
+    return PDB_CHAIN_PATTERN.match(accession.strip().upper()) is not None
 
 
 def strip_uniprot_isoform(accession: str) -> str:

@@ -11,6 +11,8 @@ and decides where each accession should be looked up:
 
 * UniProt-style accessions that NCBI may not mirror go straight to UniProt
   when ``shortcut`` is on.
+* PDB IDs are translated into GIs first. In batches, PDB chains are
+  translated together with esummary, up to ``NCBI_BATCH_SIZE`` per request.
 * Everything else is fetched from NCBI, in batches of up to
   ``NCBI_BATCH_SIZE`` IDs per request.
 * UniProt accessions that NCBI can't supply fall back to UniProt.
@@ -36,6 +38,7 @@ from .Accessions import (
     UNKNOWN_CODE,
     ID_type,
     classify_accession,
+    is_pdb_chain,
     is_uniprot_code,
     ncbi_query_id,
     strip_uniprot_isoform,
@@ -373,6 +376,62 @@ class ProteinRequestParser:
         self.protein_translationMap[Accession] = ids[0]
         return ids[0]
 
+    def _translate_pdb_chains(self, accessions: Iterable[str]) -> None:
+        """Translate PDB chains into GIs in as few requests as possible.
+
+        This is the batch version of ``translate_Asc2GI``: rather than an
+        esearch per chain, chains go to esummary up to ``NCBI_BATCH_SIZE`` at a
+        time. Translations are cached in the same place ``translate_Asc2GI``
+        keeps them, so later lookups (batch or single) don't ask again.
+
+        Only unversioned chain IDs (``2YMB_A``) are translated here, because
+        esummary rejects anything else. Bare entry IDs (``2YMB``) still go
+        through ``translate_Asc2GI`` one at a time.
+
+        Parameters
+        ----------
+        accessions : iterable of str
+            Upper-case accessions. Anything that isn't a PDB chain we haven't
+            translated yet is ignored.
+        """
+        untranslated = [
+            accession
+            for accession in dict.fromkeys(accessions)
+            if is_pdb_chain(accession) and accession not in self.protein_translationMap
+        ]
+        for batch_start in range(0, len(untranslated), NCBI_BATCH_SIZE):
+            self._translate_pdb_chain_batch(untranslated[batch_start : batch_start + NCBI_BATCH_SIZE])
+
+    def _translate_pdb_chain_batch(self, chain_ids: Sequence[str]) -> None:
+        """Translate one batch of PDB chains with a single esummary request.
+
+        Parameters
+        ----------
+        chain_ids : sequence of str
+            At most ``NCBI_BATCH_SIZE`` upper-case PDB chain IDs.
+        """
+        try:
+            uids = self.ncbi.esummary_protein_uids(chain_ids)
+        except NetworkError as error:
+            logger.warning("Unable to translate %d PDB chain(s) into GIs: %s", len(chain_ids), error)
+            return
+
+        unknown_chains = []
+        for chain_id in chain_ids:
+            uid = uids.get(chain_id)
+            if uid is None:
+                unknown_chains.append(chain_id)
+            else:
+                self.protein_translationMap[chain_id] = uid
+
+        if unknown_chains:
+            logger.warning(
+                "NCBI doesn't know %d of %d PDB chain(s), so they can't be looked up: %s",
+                len(unknown_chains),
+                len(chain_ids),
+                unknown_chains,
+            )
+
     def _datastore_key(self, ID: object, allow_network: bool = True) -> str | None:
         """Turn a user-supplied accession into the key its record is stored under.
 
@@ -382,7 +441,9 @@ class ProteinRequestParser:
             Accession as given (non-strings are rejected).
         allow_network : bool, optional
             If False, PDB IDs are only resolved from previously cached
-            translations.
+            translations. That's also what happens while batch results are
+            being assembled, since ``prefetch`` has already done every
+            translation the batch needs.
 
         Returns
         -------
@@ -396,7 +457,8 @@ class ProteinRequestParser:
         type_code = classify_accession(accession)
 
         if type_code == PDB_CODE:
-            if not allow_network:
+            assembling_batch = self._datastore_only_depth > 0
+            if not allow_network or assembling_batch:
                 return self.protein_translationMap.get(accession)
             gi = self.translate_Asc2GI(accession)
             return gi if isinstance(gi, str) else None
@@ -462,16 +524,22 @@ class ProteinRequestParser:
     def prefetch(self, IDs: Iterable[object]) -> None:
         """Make sure records for every accession are in the datastore.
 
-        Missing records are fetched together in as few requests as possible.
+        Missing records are fetched together in as few requests as possible,
+        and so are the PDB chain translations needed to find them.
 
         Parameters
         ----------
         IDs : iterable of object
             Accessions. Invalid ones are skipped.
         """
+        accessions = [ID.strip().upper() for ID in IDs if isinstance(ID, str)]
+        self._translate_pdb_chains(accessions)
+
         keys = []
-        for ID in IDs:
-            key = self._datastore_key(ID)
+        for accession in accessions:
+            # every chain was just looked up in one go, so a chain that didn't
+            # translate isn't worth a separate esearch of its own
+            key = self._datastore_key(accession, allow_network=not is_pdb_chain(accession))
             if key is not None and not self._is_fresh(key):
                 keys.append(key)
         if keys:
