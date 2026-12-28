@@ -437,6 +437,58 @@ class ProteinManager:
         """
         return self.datastore.get_gene_name(_upper(ID))
 
+    def get_gene_locus(self, ID: object) -> dict[str, Any] | None:
+        """Get where the protein's gene sits in the genome.
+
+        The locus comes from NCBI's Gene database, looked up by the record's
+        GeneID (see :meth:`get_geneID`). So it's the same whichever database
+        the record came from, and every isoform of a gene shares it. The
+        first call for each gene makes one request to NCBI and the answer's
+        cached; :meth:`batch_get_gene_locus` looks up lots of genes together.
+        Loci aren't saved by :meth:`save_datastore`.
+
+        Parameters
+        ----------
+        ID : str or int
+            Accession.
+
+        Returns
+        -------
+        dict or None
+            A dictionary with keys:
+
+            ``gene_id``
+                The GeneID it was looked up by (str).
+            ``chromosome``
+                e.g. ``"22"``. ``"X, Y"`` for genes in the pseudoautosomal
+                regions, and ``""`` if NCBI doesn't give one (e.g. viruses).
+            ``map_location``
+                The cytogenetic band, e.g. ``"22q11.22"`` (``""`` if NCBI
+                doesn't give one).
+            ``locations``
+                One dictionary per place the gene is annotated on the current
+                reference assembly. Usually that's one, but pseudoautosomal
+                genes have two and unannotated genes none. Each has:
+
+                ``chromosome``
+                    e.g. ``"22"``.
+                ``accession``
+                    The chromosome's sequence accession, e.g.
+                    ``"NC_000022.11"``.
+                ``start``, ``stop``
+                    1-based, inclusive (int). ``start`` is always the smaller,
+                    whichever strand the gene is on.
+                ``strand``
+                    ``"+"`` or ``"-"``.
+                ``exon_count``
+                    Number of exons (int).
+
+            None if there's no record, the record has no GeneID (common for
+            GenBank-only and viral proteins), or NCBI Gene couldn't supply the
+            locus (asking again later will retry).
+        """
+        return self.datastore.get_gene_locus(_upper(ID))
+
     def get_taxonomy(self, ID: object) -> list[str] | None:
         """Get the source organism's lineage.
 
@@ -660,3 +712,23 @@ class ProteinManager:
             with no usable record.
         """
         return self.datastore.batchFetch(self.datastore.get_variants, _upper_all(IDList))
+
+    def batch_get_gene_locus(self, IDList: Iterable[object]) -> CaseInsensitiveDict[dict[str, Any] | None]:
+        """Get the gene loci of many proteins in as few requests as possible.
+
+        The records are fetched in batches as usual, then every gene they
+        name is looked up in NCBI Gene together (up to 200 genes per
+        request), so isoforms of one gene cost a single lookup.
+
+        Parameters
+        ----------
+        IDList : iterable of str or int
+            Accessions.
+
+        Returns
+        -------
+        CaseInsensitiveDict
+            Read-only ``{accession: locus}`` (see :meth:`get_gene_locus` for
+            the format); ``None`` where there's no locus.
+        """
+        return self.datastore.batch_fetch_gene_loci(_upper_all(IDList))

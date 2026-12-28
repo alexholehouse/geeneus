@@ -14,7 +14,7 @@ Three things live here:
   sets timeouts, and retries transient failures with exponential backoff
   (honouring any ``Retry-After`` header the server sends).
 * ``NcbiClient`` - the NCBI E-utilities calls geeneus needs (efetch, esearch
-  and esummary on the protein database).
+  and esummary on the protein database, and esummary on the gene database).
 """
 
 import email.utils
@@ -106,6 +106,18 @@ NCBI_NOTHING_RETRIEVED_MARKERS: Final = (b"<eFetchResult>", b"<ERROR>")
 # position= 20</ERROR>", alongside the summaries for the IDs it did recognise,
 # and still answers HTTP 200 (observed December 2026)
 NCBI_UNKNOWN_ID_ERROR_PREFIX: Final = "Invalid uid"
+
+# NCBI Gene's esummary gives gene coordinates 0-based, and back to front
+# (ChrStart > ChrStop) for genes on the minus strand. Checked against the
+# Gene record's own annotation: MAPK1 (GeneID 5594) has ChrStart 21867679 and
+# ChrStop 21759656, which NCBI shows as "NC_000022.11 (21759657..21867680,
+# complement)" (December 2026).
+NCBI_GENE_COORDINATE_OFFSET: Final = 1
+
+# Status NCBI Gene gives a live record. Any other status means the GeneID is
+# no longer current, and the summary's CurrentID names what replaced it (0 if
+# nothing did).
+NCBI_GENE_LIVE_STATUS: Final = "0"
 
 
 @dataclass(frozen=True)
@@ -479,6 +491,73 @@ def parse_esummary_accession_uids(content: bytes) -> dict[str, str]:
     NetworkError
         If NCBI reports any error other than an unknown ID.
     """
+    root = _esummary_root(content)
+
+    accession_uids = {}
+    for summary in root.iter("DocSum"):
+        uid = (summary.findtext("Id") or "").strip()
+        accession = (summary.findtext("Item[@Name='AccessionVersion']") or "").strip().upper()
+        if uid and accession:
+            accession_uids[accession] = uid
+    return accession_uids
+
+
+def parse_gene_esummary_loci(content: bytes) -> dict[str, dict[str, Any]]:
+    """Read gene loci out of an NCBI Gene esummary XML reply.
+
+    Parameters
+    ----------
+    content : bytes
+        Raw esummary response body from the gene database.
+
+    Returns
+    -------
+    dict of str to dict
+        GeneID -> locus, in the order NCBI gave them. Each locus has the
+        keys ``gene_id``, ``chromosome``, ``map_location`` and
+        ``locations`` (see ``ProteinManager.get_gene_locus``). GeneIDs NCBI
+        has no summary for are left out.
+
+    Raises
+    ------
+    UnreadableResponseError
+        If the body isn't an esummary XML document (e.g. a truncated download).
+    NetworkError
+        If NCBI reports an error, or gives a location we can't read.
+    """
+    root = _esummary_root(content)
+
+    loci = {}
+    for summary in root.iter("DocumentSummary"):
+        gene_id = summary.get("uid", "").strip()
+        # a GeneID NCBI doesn't know gets "<error>cannot get document summary</error>"
+        if not gene_id or summary.find("error") is not None:
+            continue
+        _warn_if_gene_not_live(gene_id, summary)
+        loci[gene_id] = _gene_locus(gene_id, summary)
+    return loci
+
+
+def _esummary_root(content: bytes) -> ET.Element:
+    """Parse an esummary reply, checking it's one and that NCBI didn't report a real error.
+
+    Parameters
+    ----------
+    content : bytes
+        Raw esummary response body.
+
+    Returns
+    -------
+    Element
+        The ``<eSummaryResult>`` element.
+
+    Raises
+    ------
+    UnreadableResponseError
+        If the body isn't an esummary XML document (e.g. a truncated download).
+    NetworkError
+        If NCBI reports any ``<ERROR>`` other than an unknown ID.
+    """
     try:
         root = ET.fromstring(content)
     except ET.ParseError as error:
@@ -490,14 +569,120 @@ def parse_esummary_accession_uids(content: bytes) -> dict[str, str]:
     unexpected_errors = [message for message in error_messages if not message.startswith(NCBI_UNKNOWN_ID_ERROR_PREFIX)]
     if unexpected_errors:
         raise NetworkError(f"NCBI reported an error: {'; '.join(unexpected_errors)}")
+    return root
 
-    accession_uids = {}
-    for summary in root.iter("DocSum"):
-        uid = (summary.findtext("Id") or "").strip()
-        accession = (summary.findtext("Item[@Name='AccessionVersion']") or "").strip().upper()
-        if uid and accession:
-            accession_uids[accession] = uid
-    return accession_uids
+
+def _child_text(element: ET.Element, path: str) -> str:
+    """Return the stripped text at ``path`` under an element (``""`` if it's missing or empty).
+
+    Parameters
+    ----------
+    element : Element
+        Element to search under.
+    path : str
+        ElementTree path, e.g. ``"ChrStart"``.
+
+    Returns
+    -------
+    str
+        The text, without surrounding whitespace.
+    """
+    return (element.findtext(path) or "").strip()
+
+
+def _warn_if_gene_not_live(gene_id: str, summary: ET.Element) -> None:
+    """Warn if NCBI Gene says a GeneID has been replaced or withdrawn.
+
+    The summary is still used: it's NCBI's own answer for that GeneID, but its
+    locus may well be missing or out of date.
+
+    Parameters
+    ----------
+    gene_id : str
+        The GeneID the summary is for.
+    summary : Element
+        Its ``<DocumentSummary>`` element.
+    """
+    status = _child_text(summary, "Status")
+    if status == NCBI_GENE_LIVE_STATUS:
+        return
+    logger.warning(
+        "GeneID %s isn't a live NCBI Gene record (status %s, current ID %s), so its locus may be missing or outdated",
+        gene_id,
+        status,
+        _child_text(summary, "CurrentID"),
+    )
+
+
+def _gene_locus(gene_id: str, summary: ET.Element) -> dict[str, Any]:
+    """Build a locus dictionary from one NCBI Gene summary.
+
+    Parameters
+    ----------
+    gene_id : str
+        The GeneID the summary is for.
+    summary : Element
+        Its ``<DocumentSummary>`` element.
+
+    Returns
+    -------
+    dict
+        ``gene_id``, ``chromosome``, ``map_location`` and ``locations``.
+
+    Raises
+    ------
+    NetworkError
+        If one of the gene's locations can't be read.
+    """
+    locations = [_genomic_location(gene_id, info) for info in summary.findall("GenomicInfo/GenomicInfoType")]
+    return {
+        "gene_id": gene_id,
+        "chromosome": _child_text(summary, "Chromosome"),
+        "map_location": _child_text(summary, "MapLocation"),
+        "locations": locations,
+    }
+
+
+def _genomic_location(gene_id: str, info: ET.Element) -> dict[str, Any]:
+    """Turn one ``<GenomicInfoType>`` into 1-based coordinates and a strand.
+
+    Parameters
+    ----------
+    gene_id : str
+        The GeneID it belongs to (for error messages).
+    info : Element
+        The ``<GenomicInfoType>`` element.
+
+    Returns
+    -------
+    dict
+        ``chromosome``, ``accession``, ``start`` and ``stop`` (1-based,
+        inclusive, start <= stop), ``strand`` (``"+"`` or ``"-"``) and
+        ``exon_count``.
+
+    Raises
+    ------
+    NetworkError
+        If the coordinates or exon count aren't integers.
+    """
+    try:
+        first_base_0 = int(_child_text(info, "ChrStart"))
+        last_base_0 = int(_child_text(info, "ChrStop"))
+        exon_count = int(_child_text(info, "ExonCount"))
+    except ValueError as error:
+        raise NetworkError(f"NCBI Gene gave an unreadable location for GeneID {gene_id}: {error}") from error
+
+    # minus-strand genes are given back to front (see NCBI_GENE_COORDINATE_OFFSET)
+    on_minus_strand = first_base_0 > last_base_0
+    lower_0, upper_0 = sorted((first_base_0, last_base_0))
+    return {
+        "chromosome": _child_text(info, "ChrLoc"),
+        "accession": _child_text(info, "ChrAccVer"),
+        "start": lower_0 + NCBI_GENE_COORDINATE_OFFSET,
+        "stop": upper_0 + NCBI_GENE_COORDINATE_OFFSET,
+        "strand": "-" if on_minus_strand else "+",
+        "exon_count": exon_count,
+    }
 
 
 class NcbiClient:
@@ -730,6 +915,32 @@ class NcbiClient:
             return {}
         fields = {"db": "protein", "id": ",".join(accessions)}
         return self._parsed_request("POST", "esummary.fcgi", fields, parse_esummary_accession_uids)
+
+    def esummary_gene_loci(self, gene_ids: Sequence[str]) -> dict[str, dict[str, Any]]:
+        """Look up where a set of genes sit in the genome, in one NCBI Gene request.
+
+        Parameters
+        ----------
+        gene_ids : sequence of str
+            NCBI GeneIDs, e.g. ``["5594", "2444"]``. Sent by POST, so keep each
+            request to a couple of hundred at most.
+
+        Returns
+        -------
+        dict of str to dict
+            GeneID -> locus (see ``parse_gene_esummary_loci``). GeneIDs NCBI
+            Gene doesn't know are left out.
+
+        Raises
+        ------
+        NetworkError
+            If the request fails, NCBI reports an error, or a location can't be
+            read.
+        """
+        if not gene_ids:
+            return {}
+        fields = {"db": "gene", "id": ",".join(gene_ids)}
+        return self._parsed_request("POST", "esummary.fcgi", fields, parse_gene_esummary_loci)
 
 
 class Networking:

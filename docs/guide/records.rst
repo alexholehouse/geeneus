@@ -22,6 +22,8 @@ Here's the full list:
      - ``int``
    * - ``get_gene_name``, ``get_geneID``
      - ``str`` (``""`` if the record doesn't say)
+   * - ``get_gene_locus``
+     - ``dict`` (see `Gene loci`_)
    * - ``get_variants``
      - ``list`` of ``dict`` (see `Variants`_)
    * - ``get_domains``
@@ -70,6 +72,32 @@ Genes
 ('FRK', '2444')
 
 The GeneID is NCBI's `Gene <https://www.ncbi.nlm.nih.gov/gene/>`_ database ID. Both come back as an empty string (rather than ``None``) if the record exists but doesn't name a gene.
+
+
+Gene loci
+---------
+
+:meth:`~geeneus.Proteome.ProteinManager.get_gene_locus` tells you where the protein's gene sits in the genome:
+
+>>> locus = manager.get_gene_locus("NP_002736")
+>>> locus["chromosome"], locus["map_location"]
+('22', '22q11.22')
+>>> locus["locations"]
+[{'chromosome': '22', 'accession': 'NC_000022.11', 'start': 21759657, 'stop': 21867680, 'strand': '-', 'exon_count': 9}]
+
+``map_location`` is the cytogenetic band. ``locations`` has one dictionary for each place the gene's annotated on the current reference assembly, with 1-based, inclusive coordinates (``start`` is always the smaller one, whichever strand it's on). That's usually just one place, but genes in the pseudoautosomal regions have one on X and one on Y.
+
+Records don't carry this themselves, so geeneus looks the record's GeneID up in NCBI Gene. That's one request the first time you ask about a gene, cached after that, and :meth:`~geeneus.Proteome.ProteinManager.batch_get_gene_locus` looks up lots of genes together. Because it goes by GeneID, every isoform of a gene gets the same answer (and shares that one request), wherever its record came from:
+
+>>> manager.get_gene_locus("NP_002030") == manager.get_gene_locus("NP_997006")   # two isoforms of GAB1
+True
+
+Records that don't name a gene (lots of GenBank-only and viral proteins) give ``None``:
+
+>>> manager.get_geneID("AAB29246"), manager.get_gene_locus("AAB29246")
+('', None)
+
+You'll also get ``None`` and a warning if NCBI Gene can't be reached, and asking again later will retry. Loci aren't saved with :meth:`~geeneus.Proteome.ProteinManager.save_datastore`.
 
 
 Variants

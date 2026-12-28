@@ -26,11 +26,13 @@ from geeneus.backend.Networking import (
     get_rate_limiter,
     parse_entrez_xml,
     parse_esummary_accession_uids,
+    parse_gene_esummary_loci,
     parse_retry_after,
 )
 from tests.conftest import (
     DATA_DIR,
     ESEARCH_TEMPLATE,
+    NCBI_GENE_FIXTURE,
     NOTHING_RETRIEVED_REPLY,
     FakeClock,
     FakeSession,
@@ -47,6 +49,30 @@ ESUMMARY_UIDS = {"2YMB_A": "409973655", "4HHB_A": "231022", "4HHB_B": "231023"}
 
 # cuts the recorded esummary reply off partway through its first summary
 ESUMMARY_TRUNCATED_LENGTH = 400
+
+# NCBI Gene's esummary reply (recorded December 2026) for every GeneID in the
+# NCBI fixtures, plus SHOX (6473, in both pseudoautosomal regions), HIV-1 env
+# (155971, no chromosome) and an unassigned GeneID (999999999)
+GENE_ESUMMARY_REPLY = (DATA_DIR / NCBI_GENE_FIXTURE).read_bytes()
+GENE_IDS_IN_REPLY = ["5594", "4012", "2444", "2549", "10458", "29238", "4209", "3621", "6473", "155971"]
+
+# NCBI's Gene page shows MAPK1 (GeneID 5594) at "NC_000022.11 (21759657..21867680,
+# complement)"; esummary gives it 0-based and back to front (21867679, 21759656)
+MAPK1_LOCUS = {
+    "gene_id": "5594",
+    "chromosome": "22",
+    "map_location": "22q11.22",
+    "locations": [
+        {
+            "chromosome": "22",
+            "accession": "NC_000022.11",
+            "start": 21759657,
+            "stop": 21867680,
+            "strand": "-",
+            "exon_count": 9,
+        }
+    ],
+}
 
 
 @pytest.fixture
@@ -297,6 +323,75 @@ def test_ncbi_client_sends_esummary_ids_together_and_retries_truncated_replies()
 def test_ncbi_client_skips_empty_esummary_requests() -> None:
     http = QueuedHttp([])
     assert NcbiClient(http, email=None).esummary_protein_uids([]) == {}
+    assert http.sent_fields == []
+
+
+def test_parse_gene_esummary_gives_one_based_coordinates_and_the_strand() -> None:
+    loci = parse_gene_esummary_loci(GENE_ESUMMARY_REPLY)
+
+    assert loci["5594"] == MAPK1_LOCUS
+    # LNPEP is on the plus strand, so esummary gives its coordinates in order
+    lnpep_location = loci["4012"]["locations"][0]
+    assert (lnpep_location["start"], lnpep_location["stop"], lnpep_location["strand"]) == (96936080, 97037513, "+")
+
+
+def test_parse_gene_esummary_keeps_every_location_of_a_pseudoautosomal_gene() -> None:
+    shox = parse_gene_esummary_loci(GENE_ESUMMARY_REPLY)["6473"]
+
+    assert (shox["chromosome"], shox["map_location"]) == ("X, Y", "X;Y")
+    places = [(location["chromosome"], location["accession"]) for location in shox["locations"]]
+    assert places == [("X", "NC_000023.11"), ("Y", "NC_000024.10")]
+
+
+def test_parse_gene_esummary_handles_genes_without_a_chromosome() -> None:
+    env = parse_gene_esummary_loci(GENE_ESUMMARY_REPLY)["155971"]
+
+    assert (env["chromosome"], env["map_location"]) == ("", "")
+    assert env["locations"] == [
+        {"chromosome": "", "accession": "NC_001802.1", "start": 5771, "stop": 8341, "strand": "+", "exon_count": 0}
+    ]
+
+
+def test_parse_gene_esummary_leaves_out_unknown_gene_ids() -> None:
+    assert list(parse_gene_esummary_loci(GENE_ESUMMARY_REPLY)) == GENE_IDS_IN_REPLY
+
+
+def test_parse_gene_esummary_flags_truncated_replies_as_unreadable() -> None:
+    with pytest.raises(UnreadableResponseError):
+        parse_gene_esummary_loci(GENE_ESUMMARY_REPLY[:ESUMMARY_TRUNCATED_LENGTH])
+
+
+def test_parse_gene_esummary_raises_on_an_unreadable_location() -> None:
+    garbled_reply = GENE_ESUMMARY_REPLY.replace(b"<ChrStart>21867679</ChrStart>", b"<ChrStart>n/a</ChrStart>")
+    with pytest.raises(NetworkError, match="5594") as raised:
+        parse_gene_esummary_loci(garbled_reply)
+    assert not isinstance(raised.value, UnreadableResponseError)
+
+
+def test_parse_gene_esummary_warns_about_gene_ids_that_arent_live(caplog: pytest.LogCaptureFixture) -> None:
+    mapk1_status = b"<Name>MAPK1</Name>\n\t<Description>mitogen-activated protein kinase 1</Description>\n\t<Status>0"
+    assert mapk1_status in GENE_ESUMMARY_REPLY
+    replaced_reply = GENE_ESUMMARY_REPLY.replace(mapk1_status, mapk1_status[:-1] + b"1")
+
+    loci = parse_gene_esummary_loci(replaced_reply)
+
+    assert loci["5594"] == MAPK1_LOCUS
+    assert "GeneID 5594 isn't a live NCBI Gene record (status 1" in caplog.text
+
+
+def test_ncbi_client_sends_gene_ids_together() -> None:
+    http = QueuedHttp([make_response(200, GENE_ESUMMARY_REPLY)])
+
+    loci = NcbiClient(http, email=None).esummary_gene_loci(["5594", "999999999"])
+
+    assert loci["5594"] == MAPK1_LOCUS
+    (fields,) = http.sent_fields
+    assert (fields["db"], fields["id"]) == ("gene", "5594,999999999")
+
+
+def test_ncbi_client_skips_empty_gene_requests() -> None:
+    http = QueuedHttp([])
+    assert NcbiClient(http, email=None).esummary_gene_loci([]) == {}
     assert http.sent_fields == []
 
 

@@ -62,6 +62,12 @@ NCBI's GenPept XML is parsed with Biopython's ``Bio.Entrez``, and UniProt's XML 
 The first time you ask for a UniProt-derived record's domains, geeneus asks InterPro for its Pfam matches (following InterPro's pages of results if there are lots) and labels them with the short Pfam names from the UniProt entry. The answer's cached on the record, so you only ever pay for that request once.
 
 
+8. Gene loci on demand
+----------------------
+
+Neither database's protein records say where the gene is in the genome, so the first time you ask for a gene locus, geeneus sends the record's GeneID to NCBI Gene's esummary. A batch sends all its GeneIDs together, up to 200 per request. NCBI Gene gives coordinates 0-based and back to front for minus-strand genes, so geeneus converts them to 1-based, inclusive coordinates plus a strand. Loci are cached by GeneID rather than on each record, so a gene's isoforms share one lookup.
+
+
 Every request, every time
 -------------------------
 

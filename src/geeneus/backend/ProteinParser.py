@@ -23,6 +23,7 @@ because both NCBI and UniProt silently drop unknown IDs.
 """
 
 import contextlib
+import copy
 import logging
 import pickle
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
@@ -173,6 +174,10 @@ class ProteinRequestParser:
         self.protein_translationMap: dict[str, str] = {}
         self.error_status = False
 
+        # gene loci from NCBI Gene, keyed by GeneID rather than stored on each
+        # record, so every isoform of a gene shares one lookup
+        self.gene_loci: dict[str, dict[str, Any]] = {}
+
         # set while assembling batch results, so getters read what we just
         # fetched instead of re-fetching it when caching is off
         self._datastore_only_depth = 0
@@ -245,9 +250,10 @@ class ProteinRequestParser:
         return len(self.protein_datastore)
 
     def purge_data_store(self) -> None:
-        """Remove every record (and cached PDB translation) from the datastore."""
+        """Remove every record (and cached PDB translation and gene locus) from the datastore."""
         self.protein_datastore = {}
         self.protein_translationMap = {}
+        self.gene_loci = {}
 
     def save_datastore(self, filename: str | Path = "datastore") -> Path:
         """Pickle the datastore to disk.
@@ -509,8 +515,18 @@ class ProteinRequestParser:
             True if the record is stored and caching (or batch assembly) lets
             us reuse it.
         """
-        reuse_allowed = self.cache or self._datastore_only_depth > 0
-        return reuse_allowed and key in self.protein_datastore
+        return self._reuse_allowed() and key in self.protein_datastore
+
+    def _reuse_allowed(self) -> bool:
+        """Return True if cached answers can be used rather than asking again.
+
+        Returns
+        -------
+        bool
+            True if caching is on, or a batch is being assembled (batches fetch
+            everything once per call even with caching off).
+        """
+        return self.cache or self._datastore_only_depth > 0
 
     @contextlib.contextmanager
     def _serving_from_datastore(self) -> Iterator[None]:
@@ -564,6 +580,36 @@ class ProteinRequestParser:
         self.prefetch(listOfIDs)
         with self._serving_from_datastore():
             results = {ID: function(ID) for ID in listOfIDs}
+        return CaseInsensitiveDict(results)
+
+    def batch_fetch_gene_loci(self, listOfIDs: Sequence[str]) -> CaseInsensitiveDict[dict[str, Any] | None]:
+        """Get the gene loci of many proteins, looking every gene up together.
+
+        ``batchFetch(get_gene_locus, ...)`` would fetch the records in batches
+        but then ask NCBI Gene about each gene separately, so this collects
+        every record's GeneID first and looks them all up in one go.
+
+        Parameters
+        ----------
+        listOfIDs : sequence of str
+            Accessions.
+
+        Returns
+        -------
+        CaseInsensitiveDict
+            Read-only, case-insensitive mapping of accession -> locus (see
+            ``get_gene_locus``), or None where there isn't one.
+        """
+        self.prefetch(listOfIDs)
+        with self._serving_from_datastore():
+            records = {ID: self.get_record(ID) for ID in listOfIDs}
+
+        # outside the block above, so that with caching off the batch still
+        # asks NCBI Gene afresh (once) rather than reusing an earlier answer
+        gene_ids = [record.get_geneID() for record in records.values()]
+        self._load_gene_loci([gene_id for gene_id in gene_ids if gene_id])
+
+        results = {ID: self._cached_gene_locus(record) for ID, record in records.items()}
         return CaseInsensitiveDict(results)
 
     def _fetch_into_datastore(self, keys: Sequence[str]) -> None:
@@ -682,6 +728,78 @@ class ProteinRequestParser:
                 self.protein_datastore[key] = ProteinObject.missing_record(key)
 
     # ------------------------------------------------------------------
+    # Gene loci (from NCBI Gene, looked up by each record's GeneID)
+
+    def _load_gene_loci(self, gene_ids: Iterable[str]) -> None:
+        """Look up the loci of genes we can't answer for from the cache.
+
+        Genes go to NCBI Gene up to ``NCBI_BATCH_SIZE`` at a time. A gene whose
+        lookup fails stays uncached, so asking again later retries it.
+
+        Parameters
+        ----------
+        gene_ids : iterable of str
+            NCBI GeneIDs.
+        """
+        reuse_allowed = self._reuse_allowed()
+        wanted = [gene_id for gene_id in dict.fromkeys(gene_ids) if not (reuse_allowed and gene_id in self.gene_loci)]
+        for batch_start in range(0, len(wanted), NCBI_BATCH_SIZE):
+            self._load_gene_locus_batch(wanted[batch_start : batch_start + NCBI_BATCH_SIZE])
+
+    def _load_gene_locus_batch(self, gene_ids: Sequence[str]) -> None:
+        """Look up one batch of gene loci with a single NCBI Gene request.
+
+        Parameters
+        ----------
+        gene_ids : sequence of str
+            At most ``NCBI_BATCH_SIZE`` GeneIDs.
+        """
+        # these are being looked up afresh, so a failed lookup mustn't leave an
+        # old answer behind (only possible with caching off)
+        for gene_id in gene_ids:
+            self.gene_loci.pop(gene_id, None)
+
+        try:
+            loci = self.ncbi.esummary_gene_loci(gene_ids)
+        except NetworkError as error:
+            logger.warning("Couldn't get the loci of %d gene(s) from NCBI Gene: %s", len(gene_ids), error)
+            return
+
+        unknown_genes = [gene_id for gene_id in gene_ids if gene_id not in loci]
+        if unknown_genes:
+            logger.warning(
+                "NCBI Gene has no record of %d of %d GeneID(s), so they have no locus: %s",
+                len(unknown_genes),
+                len(gene_ids),
+                unknown_genes,
+            )
+        for gene_id in gene_ids:
+            if gene_id in loci:
+                self.gene_loci[gene_id] = loci[gene_id]
+
+    def _cached_gene_locus(self, record: ProteinObject) -> dict[str, Any] | None:
+        """Return a copy of the cached locus of a record's gene.
+
+        It's a copy because isoforms share one cached locus, so changing what
+        one call returned mustn't change the answer for the others.
+
+        Parameters
+        ----------
+        record : ProteinObject
+            The record.
+
+        Returns
+        -------
+        dict or None
+            The locus, or None if the record has no GeneID or its locus isn't
+            cached.
+        """
+        gene_id = record.get_geneID()
+        if not gene_id or gene_id not in self.gene_loci:
+            return None
+        return copy.deepcopy(self.gene_loci[gene_id])
+
+    # ------------------------------------------------------------------
     # Per-accession getters (each fetches the record if needed)
 
     def protein_error(self, ID: str) -> bool:
@@ -743,6 +861,27 @@ class ProteinRequestParser:
     def get_gene_name(self, ID: str) -> str | None:
         """Return the gene name."""
         return self.get_record(ID).get_gene_name()
+
+    def get_gene_locus(self, ID: str) -> dict[str, Any] | None:
+        """Return where the protein's gene sits in the genome, from NCBI Gene.
+
+        Parameters
+        ----------
+        ID : str
+            Accession.
+
+        Returns
+        -------
+        dict or None
+            The locus (format in ``ProteinManager.get_gene_locus``), or None
+            if there's no record, the record has no GeneID, or NCBI Gene
+            couldn't supply the locus.
+        """
+        record = self.get_record(ID)
+        gene_id = record.get_geneID()
+        if gene_id:
+            self._load_gene_loci([gene_id])
+        return self._cached_gene_locus(record)
 
     def get_isoforms(self, ID: str) -> dict[str, list[str]] | None:
         """Return the record's isoforms."""

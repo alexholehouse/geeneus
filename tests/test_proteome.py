@@ -76,6 +76,16 @@ def test_batch_functions(manager: Proteome.ProteinManager, replay_server: Replay
     assert len(replay_server.calls) == 2
 
 
+def test_gene_locus_functions(manager: Proteome.ProteinManager, replay_server: ReplayServer) -> None:
+    locus = manager.get_gene_locus("np_002736")
+    loci = manager.batch_get_gene_locus(["NP_002736", "p42685"])
+
+    assert locus is not None and locus["chromosome"] == "22"
+    assert isinstance(loci, CaseInsensitiveDict)
+    assert loci["np_002736"] == locus
+    assert (loci["P42685"] or {}).get("map_location") == "6q22.1"
+
+
 def test_empty_batch(manager: Proteome.ProteinManager, replay_server: ReplayServer) -> None:
     assert manager.batch_get_protein_sequence([]) == {}
     assert replay_server.calls == []

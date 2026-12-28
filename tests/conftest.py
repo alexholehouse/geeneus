@@ -8,7 +8,8 @@ services (in ``tests/data``) and mimicking the behaviour that matters:
   once per time it's requested, but answers HTTP 400 with an
   ``<eFetchResult><ERROR>`` document when *none* of the IDs can be retrieved;
 * NCBI esummary flags each unknown ID with an ``<ERROR>`` but still returns
-  the summaries it did find;
+  the summaries it did find (on the gene database, an unknown GeneID gets a
+  summary holding nothing but an ``<error>``);
 * UniProt's accessions endpoint silently leaves out unknown accessions, but
   rejects the whole request (HTTP 400) if any accession is malformed;
 * InterPro answers HTTP 204 when a protein has no Pfam matches.
@@ -34,6 +35,7 @@ T = TypeVar("T")
 DATA_DIR = Path(__file__).parent / "data"
 
 NCBI_FIXTURES = ("ncbi_efetch_mixed.xml", "ncbi_efetch_isoforms.xml")
+NCBI_GENE_FIXTURE = "ncbi_gene_esummary.xml"
 UNIPROT_FIXTURE = "uniprot_entries.xml"
 UNIPROT_ISOFORM_FASTA = "uniprot_isoforms.fasta"
 INTERPRO_FIXTURES = {"P42685": "interpro_pfam_P42685.json"}
@@ -76,6 +78,15 @@ ESUMMARY_HEADER = (
     '<!DOCTYPE eSummaryResult PUBLIC "-//NLM//DTD esummary v1 20041029//EN" '
     '"https://eutils.ncbi.nlm.nih.gov/eutils/dtd/20041029/esummary-v1.dtd">\n'
 )
+
+# NCBI Gene's esummary replies: the header, and what it gives for a GeneID it
+# doesn't know (both as recorded in NCBI_GENE_FIXTURE)
+GENE_ESUMMARY_HEADER = (
+    '<?xml version="1.0" encoding="UTF-8" ?>\n'
+    '<!DOCTYPE eSummaryResult PUBLIC "-//NLM//DTD esummary gene 20150202//EN" '
+    '"https://eutils.ncbi.nlm.nih.gov/eutils/dtd/20150202/esummary_gene.dtd">\n'
+)
+UNKNOWN_GENE_SUMMARY = '<DocumentSummary uid="{gene_id}"><error>cannot get document summary</error></DocumentSummary>'
 
 
 def present(value: T | None) -> T:
@@ -165,6 +176,8 @@ class ReplayServer(HttpClient):
     rejected_by_ncbi : set of str
         IDs that make NCBI refuse (HTTP 400, plain body) any request that
         contains them.
+    hidden_from_ncbi_gene : set of str
+        GeneIDs NCBI Gene should pretend not to know.
     ncbi_down : bool
         If True, every NCBI request fails as if retries were exhausted.
     calls : list of RecordedCall
@@ -173,6 +186,7 @@ class ReplayServer(HttpClient):
 
     hidden_from_ncbi: set[str] = field(default_factory=set)
     rejected_by_ncbi: set[str] = field(default_factory=set)
+    hidden_from_ncbi_gene: set[str] = field(default_factory=set)
     ncbi_down: bool = False
     calls: list[RecordedCall] = field(default_factory=list)
 
@@ -181,6 +195,14 @@ class ReplayServer(HttpClient):
         self._gbseqs = [gbseq for name in NCBI_FIXTURES for gbseq in ET.parse(DATA_DIR / name).getroot()]
         uniprot_root = ET.parse(DATA_DIR / UNIPROT_FIXTURE).getroot()
         self._uniprot_entries = uniprot_root.findall("u:entry", NS)
+
+        # the recorded gene summaries NCBI Gene can give, keyed by GeneID
+        gene_root = ET.parse(DATA_DIR / NCBI_GENE_FIXTURE).getroot()
+        self._gene_summaries = {
+            summary.get("uid", ""): summary
+            for summary in gene_root.iter("DocumentSummary")
+            if summary.find("error") is None
+        }
 
     def calls_to(self, service_name: str) -> list[RecordedCall]:
         """Return the calls made to one service."""
@@ -202,6 +224,8 @@ class ReplayServer(HttpClient):
             return self._efetch(fields["id"].split(","))
         if url == EUTILS_BASE_URL + "esearch.fcgi":
             return self._esearch(fields["term"])
+        if url == EUTILS_BASE_URL + "esummary.fcgi" and fields["db"] == "gene":
+            return self._gene_esummary(fields["id"].split(","))
         if url == EUTILS_BASE_URL + "esummary.fcgi":
             return self._esummary(fields["id"].split(","))
         if url == UNIPROT_ACCESSIONS_URL:
@@ -257,6 +281,23 @@ class ReplayServer(HttpClient):
             position += len(requested) + 1
 
         body = ESUMMARY_HEADER + "<eSummaryResult>" + "".join(errors + summaries) + "</eSummaryResult>"
+        return make_response(200, body.encode())
+
+    def _gene_esummary(self, gene_ids: list[str]) -> requests.Response:
+        """NCBI Gene esummary: unknown GeneIDs get a summary holding only an ``<error>``."""
+        if self.ncbi_down:
+            raise NetworkError("NCBI request failed after 4 attempt(s): HTTP 503", 503)
+
+        summaries = []
+        for gene_id in gene_ids:
+            summary = self._gene_summaries.get(gene_id)
+            if summary is None or gene_id in self.hidden_from_ncbi_gene:
+                summaries.append(UNKNOWN_GENE_SUMMARY.format(gene_id=gene_id))
+            else:
+                summaries.append(ET.tostring(summary, encoding="unicode"))
+
+        summary_set = '<DocumentSummarySet status="OK">' + "".join(summaries) + "</DocumentSummarySet>"
+        body = GENE_ESUMMARY_HEADER + "<eSummaryResult>" + summary_set + "</eSummaryResult>"
         return make_response(200, body.encode())
 
     def _uniprot(self, accessions: list[str]) -> requests.Response:

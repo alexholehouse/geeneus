@@ -9,11 +9,12 @@ A loop that looks proteins up one at a time makes one request per protein. NCBI 
 Batch functions
 ---------------
 
-There are three:
+There are four:
 
 * :meth:`~geeneus.Proteome.ProteinManager.batch_get_protein_sequence`
 * :meth:`~geeneus.Proteome.ProteinManager.batch_get_protein_name`
 * :meth:`~geeneus.Proteome.ProteinManager.batch_get_variants`
+* :meth:`~geeneus.Proteome.ProteinManager.batch_get_gene_locus`, which also looks up every gene in NCBI Gene together (up to 200 genes per request)
 
 Each takes a list of accessions and gives back a dictionary of accession to answer:
 
@@ -55,13 +56,13 @@ Keys come back upper case when you iterate over them. If you need the key exactl
 Batch first, then ask anything
 ------------------------------
 
-There are only three batch functions, but there's an easy way to batch anything. A batch call caches every record it fetches, so you can batch-fetch once and then use the ordinary functions, which answer from the cache without making any more requests:
+There are only four batch functions, but there's an easy way to batch anything. A batch call caches every record it fetches, so you can batch-fetch once and then use the ordinary functions, which answer from the cache without making any more requests:
 
 >>> sequences = manager.batch_get_protein_sequence(ids)        # fetch everything in one go...
 >>> [manager.get_gene_name(accession) for accession in ids]    # ...then everything else is free
 ['MAPK1', 'FRK', 'p21', 'p53']
 
-The one exception is :meth:`~geeneus.Proteome.ProteinManager.get_domains` for UniProt-derived records, which needs one InterPro request per protein (see :doc:`records`).
+There are two exceptions. :meth:`~geeneus.Proteome.ProteinManager.get_domains` for UniProt-derived records needs one InterPro request per protein, and :meth:`~geeneus.Proteome.ProteinManager.get_gene_locus` needs one NCBI Gene request per gene (so for those, use :meth:`~geeneus.Proteome.ProteinManager.batch_get_gene_locus`). See :doc:`records` for both.
 
 
 Caching

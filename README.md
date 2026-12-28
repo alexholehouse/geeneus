@@ -16,7 +16,7 @@ geeneus gets you protein information (sequences, names, genes, variants, domains
 
 - **One interface, three databases.** NCBI's E-utilities, UniProt and InterPro, with automatic fallback to UniProt when NCBI doesn't have a record.
 - **Pretty much any accession.** RefSeq, UniProt, GI, GenBank/EMBL/DDBJ protein IDs and PDB chains, in any case.
-- **The whole record.** Sequences, names, genes, sequence variants, Pfam domains, isoform sequences, cross-references, taxonomy and more, in the same format whichever database it came from.
+- **The whole record.** Sequences, names, genes and their genomic loci, sequence variants, Pfam domains, isoform sequences, cross-references, taxonomy and more, in the same format whichever database it came from.
 - **Fast batch lookups.** Up to 200 accessions per request, so 1,000 proteins takes 5 requests instead of 1,000.
 - **Caching built in.** Each record is downloaded once, and the whole cache can be saved to disk and loaded back later.
 - **A polite client.** Stays under NCBI's rate limits across every manager and thread in your process, and retries temporary failures with exponential backoff.

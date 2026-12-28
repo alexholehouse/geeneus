@@ -10,7 +10,7 @@ from geeneus.backend import ProteinParser
 from geeneus.backend.DataStructures import CaseInsensitiveDict
 from geeneus.backend.ProteinObject import ProteinObject
 from geeneus.backend.ProteinParser import ProteinRequestParser, match_ncbi_records
-from tests.conftest import DATA_DIR, UNIPROT_FIXTURE, ReplayServer
+from tests.conftest import DATA_DIR, UNIPROT_FIXTURE, ReplayServer, present
 
 # GenBank-format accession nobody has been assigned
 UNASSIGNED_GENBANK = "ZZZ99999"
@@ -24,6 +24,11 @@ def make_parser(server: ReplayServer, **kwargs: Any) -> ProteinRequestParser:
 def ncbi_utilities_called(server: ReplayServer) -> list[str]:
     """The E-utilities the server was asked for, in order (e.g. ``["esummary.fcgi", "efetch.fcgi"]``)."""
     return [call.url.rsplit("/", 1)[-1] for call in server.calls_to("NCBI")]
+
+
+def gene_lookups(server: ReplayServer) -> list[str]:
+    """The GeneIDs sent in each NCBI Gene request, in order (e.g. ``["5594,4012"]``)."""
+    return [call.fields["id"] for call in server.calls_to("NCBI") if call.fields.get("db") == "gene"]
 
 
 # --------------------------------------------------------------------------
@@ -268,6 +273,131 @@ def test_domains_for_uniprot_records_are_fetched_lazily(replay_server: ReplaySer
 
     assert labels == ["SH3_1", "SH2", "PK_Tyr_Ser-Thr"]
     assert len(replay_server.calls_to("InterPro")) == 1
+
+
+# --------------------------------------------------------------------------
+# Gene loci
+
+
+def test_gene_locus_comes_from_ncbi_gene(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server)
+
+    locus = present(parser.get_gene_locus("NP_002736"))
+
+    assert (locus["gene_id"], locus["chromosome"], locus["map_location"]) == ("5594", "22", "22q11.22")
+    assert locus["locations"][0]["accession"] == "NC_000022.11"
+    assert ncbi_utilities_called(replay_server) == ["efetch.fcgi", "esummary.fcgi"]
+
+
+def test_gene_loci_are_cached_and_shared_by_a_genes_proteins(replay_server: ReplayServer) -> None:
+    # FRK (GeneID 2444) twice: P42685 from UniProt (NCBI pretends not to have
+    # it), and its GI from NCBI
+    replay_server.hidden_from_ncbi = {"P42685"}
+    parser = make_parser(replay_server)
+
+    from_uniprot = parser.get_gene_locus("P42685")
+    from_ncbi = parser.get_gene_locus("1169745")
+    parser.get_gene_locus("P42685")
+
+    assert (parser.get_protein_source("P42685"), parser.get_protein_source("1169745")) == ("UniProt", "NCBI")
+    assert from_ncbi == from_uniprot
+    assert present(from_ncbi)["chromosome"] == "6"
+    assert gene_lookups(replay_server) == ["2444"]
+
+
+def test_records_without_a_gene_id_have_no_locus(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server)
+
+    assert parser.get_gene_locus("AAB29246") is None
+    assert parser.get_gene_locus("NOT AN ACCESSION") is None
+    assert gene_lookups(replay_server) == []
+
+
+def test_batches_look_up_every_gene_together(replay_server: ReplayServer) -> None:
+    # P42685 comes from UniProt (NCBI pretends not to have it), the rest from NCBI
+    replay_server.hidden_from_ncbi = {"P42685"}
+    parser = make_parser(replay_server)
+
+    loci = parser.batch_fetch_gene_loci(["NP_002736", "NP_005566", "P42685", "AAB29246"])
+
+    chromosomes = {accession: locus["chromosome"] if locus else None for accession, locus in loci.items()}
+    assert chromosomes == {"NP_002736": "22", "NP_005566": "5", "P42685": "6", "AAB29246": None}
+    assert parser.get_protein_source("P42685") == "UniProt"
+    assert isinstance(loci, CaseInsensitiveDict)
+    assert gene_lookups(replay_server) == ["5594,4012,2444"]
+    # one request for the records at each database, one for the genes
+    assert len(replay_server.calls) == 3
+
+
+def test_gene_loci_are_looked_up_in_batches_of_ncbi_batch_size(
+    replay_server: ReplayServer, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(ProteinParser, "NCBI_BATCH_SIZE", 2)
+    parser = make_parser(replay_server)
+
+    parser.batch_fetch_gene_loci(["NP_002736", "NP_005566", "P42685"])
+
+    assert gene_lookups(replay_server) == ["5594,4012", "2444"]
+
+
+def test_unknown_gene_ids_in_a_batch_arent_looked_up_one_by_one(replay_server: ReplayServer) -> None:
+    replay_server.hidden_from_ncbi_gene = {"5594", "4012"}
+    parser = make_parser(replay_server)
+
+    loci = parser.batch_fetch_gene_loci(["NP_002736", "NP_005566"])
+
+    assert dict(loci) == {"NP_002736": None, "NP_005566": None}
+    assert gene_lookups(replay_server) == ["5594,4012"]
+
+
+def test_an_ncbi_gene_outage_gives_no_locus_and_asking_again_retries(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server)
+    parser.prefetch(["NP_002736"])
+
+    replay_server.ncbi_down = True
+    assert parser.get_gene_locus("NP_002736") is None
+    replay_server.ncbi_down = False
+
+    assert present(parser.get_gene_locus("NP_002736"))["chromosome"] == "22"
+    assert gene_lookups(replay_server) == ["5594", "5594"]
+
+
+def test_gene_loci_are_looked_up_again_when_caching_is_off(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server, cache=False)
+
+    parser.get_gene_locus("NP_002736")
+    parser.get_gene_locus("NP_002736")
+    parser.batch_fetch_gene_loci(["NP_002736", "NP_002736"])
+
+    assert gene_lookups(replay_server) == ["5594", "5594", "5594"]
+
+
+def test_a_failed_lookup_with_caching_off_doesnt_give_an_old_locus(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server, cache=False)
+    parser.get_gene_locus("NP_002736")
+
+    replay_server.hidden_from_ncbi_gene = {"5594"}
+
+    assert parser.get_gene_locus("NP_002736") is None
+
+
+def test_changing_a_locus_doesnt_change_the_cache(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server)
+
+    # P42685 and its GI are separate records of the same gene, so they share a cached locus
+    present(parser.get_gene_locus("P42685"))["locations"].clear()
+
+    assert present(parser.get_gene_locus("1169745"))["locations"]
+
+
+def test_purge_forgets_gene_loci(replay_server: ReplayServer) -> None:
+    parser = make_parser(replay_server)
+    parser.get_gene_locus("NP_002736")
+
+    parser.purge_data_store()
+    parser.get_gene_locus("NP_002736")
+
+    assert gene_lookups(replay_server) == ["5594", "5594"]
 
 
 # --------------------------------------------------------------------------
