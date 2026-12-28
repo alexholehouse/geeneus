@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geeneus"
+dynamic = ["version"]
+description = "Simple, rate-limit-friendly API for protein records from NCBI and UniProt"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-2.0-or-later"
+license-files = ["LICENSE.txt"]
+authors = [{ name = "Alex Holehouse", email = "alex.holehouse@gmail.com" }]
+dependencies = [
+    "biopython>=1.81",
+    "requests>=2.28",
+]
+classifiers = [
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Typing :: Typed",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6", "mypy>=1.10", "types-requests"]
+docs = ["sphinx>=7", "sphinx-rtd-theme>=2"]
+
+[project.urls]
+Homepage = "http://alexholehouse.github.io/Geeneus/"
+Source = "https://github.com/alexholehouse/geeneus"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.dynamic]
+version = { attr = "geeneus._version.__version__" }
+
+[tool.setuptools.package-data]
+geeneus = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# test the code in src/ directly, so the tests never pick up an installed copy
+pythonpath = ["src"]
+# the original test modules (in tests/legacy) are named <module>_tests.py
+python_files = ["test_*.py", "*_tests.py"]
+markers = [
+    "network: queries live NCBI/UniProt/InterPro servers (run with `pytest -m network`)",
+]
+addopts = "-m 'not network'"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+# first-party code lives in src/ (geeneus) and at the root (the tests package)
+src = [".", "src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# the original 2012-2015 tests, ported to Python 3 but otherwise left as written
+# (unused imports/variables included) so ruff only flags real errors there
+"tests/legacy/*_tests.py" = ["E", "B", "UP", "I", "F401", "F841"]
+
+[tool.ruff.format]
+# the same original tests keep their original layout, so the formatter leaves them alone
+exclude = ["tests/legacy/*_tests.py"]
+
+[tool.mypy]
+# no python_version: numpy (pulled in by Biopython) ships stubs that need the
+# interpreter's own syntax, so mypy checks against whatever Python runs it
+strict = true
+files = ["src", "tests"]
+mypy_path = "src"
+# Biopython ships type hints but leaves some functions (e.g. Entrez.read) unannotated
+untyped_calls_exclude = ["Bio"]
+# the ported legacy tests are untyped; everything else is checked strictly
+exclude = ["tests/legacy/.*_tests\\.py$", "^(build|dist)/"]

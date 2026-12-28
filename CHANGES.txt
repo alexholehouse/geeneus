@@ -79,3 +79,40 @@ Minor update
 (*) Updated the documentation to recommend virtualenv, describe how to upgrade geeneus, and make reference to the new XML behaviour 
 
 
+
+v 0.2.0 12/27/2026
+Major update - Python 3 modernisation, bug fixes and much better server etiquette
+
+(*) Requires Python 3.11 or newer (tested on 3.11 to 3.15). Packaging moved from setup.py (distutils, which Python 3.12 removed) to pyproject.toml, and the version now lives in geeneus/_version.py only. The distribution name is now lower case ('geeneus'), which PyPI treats as the same project. The package metadata now states the license as GPL-2.0-or-later.
+
+(*) Rate limits are now enforced per server across the whole process, rather than per manager object, so several managers or threads can't multiply the request rate. NCBI stays ~10% under 3 requests/s (10/s with the new api_key argument to ProteinManager); UniProt and InterPro are capped at 5/s.
+
+(+) Transient failures (timeouts, connection errors, HTTP 408/429/5xx) are retried with exponential backoff, honouring Retry-After. Requests have proper connect/read timeouts (replacing SIGALRM, which only worked on the main thread on Unix). The default retry count is now 3.
+
+(+) Batch lookups send up to 200 IDs per NCBI request and 100 per UniProt request, and match records back by their identifiers instead of their position. Previously a single unknown ID in a batch shifted every record after it (UniProt) or triggered a cascade of binary-split re-requests (NCBI). Batch functions also now fetch only once when cache=False (they used to re-download every record), and every getter can be batched.
+
+(+) UniProt accessions NCBI doesn't recognise now always fall back to UniProt. NCBI answers some unknown IDs with an empty reply rather than an error, and 0.1.x only fell back on errors.
+
+(*) Unknown accessions are recorded as missing (exists() False, error() False) however they're looked up. NCBI answers a request where nothing can be retrieved (e.g. a single unknown ID) with HTTP 400, which 0.1.x counted as an error.
+
+(+) UniProt support rewritten for the current REST API (rest.uniprot.org); the old www.uniprot.org endpoints are gone. Isoform sequences are rebuilt locally from the entry's splice annotations (no extra requests), and Pfam domains now come from InterPro (Pfam's site was retired), fetched only when get_domains() is called.
+
+(+) Isoforms are rebuilt by matching each isoform's VSP splice-event IDs, replacing the name-parsing approach (and its 'salvage' fallbacks). Isoforms whose annotation doesn't fit the sequence are skipped with a warning rather than returned wrong. Verified against UniProt's own isoform sequences: 208 of 208 match on both the NCBI and UniProt paths.
+
+(+) Accession support widened: WP_ RefSeq IDs, 10-character UniProt accessions (e.g. A0A023GPI8), 3+7 GenBank/EMBL/DDBJ protein IDs and GI|-prefixed GIs. Accession patterns now have to match the whole ID: previously anything that merely started like one was accepted (e.g. 'NP_' followed by anything counted as RefSeq, and anything starting with 'GI' as a GI).
+
+(*) Messages go through Python's logging module (logger "geeneus") instead of print, and importing geeneus no longer prints the version.
+
+(*) Fixed UniProt-derived records so they match NCBI-derived ones: other_accessions are (type, accession) pairs (they were reversed), taxonomy is lower case, domain start/stop are integers, and "Insertion & substitution" is spelled the same way.
+
+(*) Deletion variants now record the full deleted segment as "original" (previously only the first residue).
+
+(*) Fixed error(), exists() and has_key() on ProteinManager (crashed under Python 3), get_protein_sequence_length() on missing records, and save/load of the datastore (now binary pickle; load_datastore() added, load_datatore() kept as an alias). Only load datastores you created: unpickling can run arbitrary code.
+
+(*) Records with missing qualifiers (e.g. a feature with no note) no longer get rejected wholesale, and gene names are no longer matched by substring (e.g. 'gene_synonym').
+
+(*) GeneManager now raises NotImplementedError instead of failing obscurely; the unfinished gene backend (GeneObject, GeneParser, Parser, Utilities) was removed.
+
+(*) Tests ported to Python 3 and run with pytest. A new offline suite replays recorded server responses; the original live-server tests are marked 'network' (pytest -m network).
+
+(*) The repository now uses the standard src/ layout: the package lives in src/geeneus and the tests in tests/ (original live-server tests in tests/legacy). The tests are no longer installed as geeneus.test. Old release tarballs, build scripts and the stale deployment/ copy were removed.

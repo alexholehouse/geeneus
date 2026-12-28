@@ -1,2 +1,7 @@
-include *.txt
-recursive-include docs *.txt
+# The sdist carries the changelog, docs and tests on top of what setuptools
+# includes by default (the package, README, LICENSE and pyproject.toml)
+include CHANGES.txt
+graft docs
+prune docs/_build
+graft tests
+global-exclude __pycache__ *.py[cod]
