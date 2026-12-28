@@ -12,9 +12,21 @@ from geeneus.backend import Networking
 from geeneus.backend import UniprotAPI
 from Bio import Entrez
 import urllib.request
-from xml.dom.minidom import parseString
 
 import random
+
+# The random accessions come from one page of reviewed human UniProt entries.
+# The old www.uniprot.org/uniprot/?query=... API (with random=yes and offset)
+# was retired and now answers HTTP 400, and the REST API that replaced it has
+# neither option, so we sample from the first page instead.
+# Source: https://www.uniprot.org/help/api_queries
+UNIPROT_REVIEWED_HUMAN_URL = (
+    "https://rest.uniprot.org/uniprotkb/search?query=reviewed:true+AND+organism_id:9606&format=list&size=500"
+)
+UNIPROT_REQUEST_TIMEOUT_S = 60
+
+# fixed, so a failing run picks the same accessions when it's rerun
+RANDOM_ACCESSION_SEED = 1
 
 class TestIsoformAlgorithm(unittest.TestCase):
 
@@ -23,6 +35,7 @@ class TestIsoformAlgorithm(unittest.TestCase):
         self.nw = Networking.Networking(30)
         self.UP = UniprotAPI.UniprotAPI()
         Entrez.email = TEST_EMAIL
+        self.random_accessions: list[str] = []
 
     def test_barrage_1(self):
 
@@ -116,20 +129,26 @@ class TestIsoformAlgorithm(unittest.TestCase):
             self.assertEqual(self.heuristic_compare(NCBIISO, UNIISO), True)
             #print "\=====Isoform sequences match!===="
 
-    def get_random_accession(self):
-        # 27 000 000 IDs, so we randomly select 1 between 1 and 20 000 000
-        go = False
+    def get_random_accession(self) -> str:
+        """Pick a reviewed human UniProt accession at random, without repeats.
 
-        while go == False:
-            try:
-                query = "http://www.uniprot.org/uniprot/?query=reviewed:yes+AND+organism:9606&format=xml&limit=1&offset="+str(random.randint(1,20000))+"&random=yes"
-                handle = urllib.request.urlopen(query)
-                dom = parseString(handle.read())
-                go = True
-            except:
-                continue
+        The first call downloads one page of reviewed human accessions and
+        shuffles it with ``RANDOM_ACCESSION_SEED``; each call then takes the
+        next one. If UniProt can't be reached, the request's error is raised,
+        so the test fails rather than retrying forever.
 
-        return str(dom.getElementsByTagName("accession")[0].childNodes[0].nodeValue)
+        Returns
+        -------
+        str
+            A UniProt accession, e.g. ``"Q8IYH5"``.
+        """
+        if not self.random_accessions:
+            with urllib.request.urlopen(UNIPROT_REVIEWED_HUMAN_URL, timeout=UNIPROT_REQUEST_TIMEOUT_S) as handle:
+                self.random_accessions = handle.read().decode().split()
+            assert self.random_accessions, "UniProt returned no reviewed human accessions"
+            random.Random(RANDOM_ACCESSION_SEED).shuffle(self.random_accessions)
+
+        return self.random_accessions.pop()
 
 
     def get_NCBI_isoform(self, ID):

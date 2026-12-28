@@ -10,6 +10,7 @@ from geeneus.backend import ProteinParser
 from geeneus.backend.DataStructures import CaseInsensitiveDict
 from geeneus.backend.ProteinObject import ProteinObject
 from geeneus.backend.ProteinParser import ProteinRequestParser, match_ncbi_records
+from geeneus.backend.UniprotAPI import UNIPROT_ACCESSIONS_URL, UNIPROT_SEARCH_URL
 from tests.conftest import DATA_DIR, UNIPROT_FIXTURE, ReplayServer, present
 
 # GenBank-format accession nobody has been assigned
@@ -122,7 +123,8 @@ def test_isoform_ids_share_the_canonical_record(replay_server: ReplayServer) -> 
 
 def test_uniprot_shortcut_and_fallback_share_one_uniprot_request(replay_server: ReplayServer) -> None:
     # B4DY49 can only be a UniProt accession, so it goes straight there; NCBI
-    # "doesn't have" Q9UQB8, so that falls back to UniProt in the same request
+    # "doesn't have" Q9UQB8, so that falls back to UniProt in the same request.
+    # B4DY49 has since been merged into P42685, so it's then found by a search.
     replay_server.hidden_from_ncbi = {"Q9UQB8"}
     parser = make_parser(replay_server)
 
@@ -131,8 +133,9 @@ def test_uniprot_shortcut_and_fallback_share_one_uniprot_request(replay_server: 
     ncbi_calls = replay_server.calls_to("NCBI")
     uniprot_calls = replay_server.calls_to("UniProt")
     assert [call.fields["id"] for call in ncbi_calls] == ["Q9UQB8,NP_002736"]
-    assert len(uniprot_calls) == 1
+    assert [call.url for call in uniprot_calls] == [UNIPROT_ACCESSIONS_URL, UNIPROT_SEARCH_URL]
     assert sorted(uniprot_calls[0].fields["accessions"].split(",")) == ["B4DY49", "Q9UQB8"]
+    assert uniprot_calls[1].fields["query"] == "sec_acc:B4DY49"
 
     assert parser.get_protein_source("B4DY49") == "UniProt"
     assert parser.get_protein_source("Q9UQB8") == "UniProt"
@@ -142,7 +145,8 @@ def test_uniprot_shortcut_and_fallback_share_one_uniprot_request(replay_server: 
 def test_shortcut_off_tries_ncbi_first(replay_server: ReplayServer) -> None:
     parser = make_parser(replay_server, shortcut=False)
     parser.get_sequence("B4DY49")
-    assert [call.service for call in replay_server.calls] == ["NCBI", "UniProt"]
+    # the second UniProt request is the search that finds merged accessions
+    assert [call.service for call in replay_server.calls] == ["NCBI", "UniProt", "UniProt"]
 
 
 def test_a_lone_unknown_id_is_missing_not_an_error(replay_server: ReplayServer) -> None:

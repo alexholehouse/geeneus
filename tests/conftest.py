@@ -11,7 +11,10 @@ services (in ``tests/data``) and mimicking the behaviour that matters:
   the summaries it did find (on the gene database, an unknown GeneID gets a
   summary holding nothing but an ``<error>``);
 * UniProt's accessions endpoint silently leaves out unknown accessions, but
-  rejects the whole request (HTTP 400) if any accession is malformed;
+  rejects the whole request (HTTP 400) if any accession is malformed. It only
+  finds entries by their primary accession, so an old accession that's been
+  merged into another entry gets nothing back; the search endpoint finds those
+  (``sec_acc:`` queries);
 * InterPro answers HTTP 204 when a protein has no Pfam matches.
 """
 
@@ -28,7 +31,13 @@ import requests
 from Bio import SeqIO
 
 from geeneus.backend.Networking import EUTILS_BASE_URL, HttpClient, NetworkError, Service
-from geeneus.backend.UniprotAPI import NS, UNIPROT_ACCESSIONS_URL, UNIPROT_NAMESPACE, entry_accessions
+from geeneus.backend.UniprotAPI import (
+    NS,
+    UNIPROT_ACCESSIONS_URL,
+    UNIPROT_NAMESPACE,
+    UNIPROT_SEARCH_URL,
+    entry_accessions,
+)
 
 T = TypeVar("T")
 
@@ -43,6 +52,9 @@ INTERPRO_FIXTURES = {"P42685": "interpro_pfam_P42685.json"}
 # what UniProt considers a well-formed accession (anything else gets a 400)
 # Source: https://www.uniprot.org/help/accession_numbers
 UNIPROT_ACCESSION_SYNTAX = re.compile(r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})$")
+
+# one "sec_acc:ACCESSION" term of a UniProt search for secondary accessions
+UNIPROT_SECONDARY_SEARCH_TERM = re.compile(r"sec_acc:(\S+)")
 
 # NCBI wraps efetch replies in this header; Bio.Entrez needs the DOCTYPE to
 # pick the right DTD
@@ -230,6 +242,8 @@ class ReplayServer(HttpClient):
             return self._esummary(fields["id"].split(","))
         if url == UNIPROT_ACCESSIONS_URL:
             return self._uniprot(fields["accessions"].split(","))
+        if url == UNIPROT_SEARCH_URL:
+            return self._uniprot_search(fields["query"])
         if "/interpro/api/entry/pfam/protein/uniprot/" in url:
             return self._interpro(url.rstrip("/").rsplit("/", 1)[-1])
         raise AssertionError(f"Unexpected request to {url}")
@@ -301,19 +315,26 @@ class ReplayServer(HttpClient):
         return make_response(200, body.encode())
 
     def _uniprot(self, accessions: list[str]) -> requests.Response:
-        """UniProt accessions endpoint: 400 if any accession is malformed."""
+        """UniProt accessions endpoint: 400 if any accession is malformed, primary accessions only."""
         if not all(UNIPROT_ACCESSION_SYNTAX.match(accession) for accession in accessions):
             return make_response(400, b'{"messages":["Accession is invalid"]}')
 
         wanted = set(accessions)
-        matched = [
-            ET.tostring(entry, encoding="unicode")
-            for entry in self._uniprot_entries
-            if wanted & set(entry_accessions(entry))
-        ]
-        body = (
-            f'<?xml version="1.0" encoding="UTF-8"?><uniprot xmlns="{UNIPROT_NAMESPACE}">{"".join(matched)}</uniprot>'
+        return self._uniprot_reply([entry for entry in self._uniprot_entries if entry_accessions(entry)[0] in wanted])
+
+    def _uniprot_search(self, query: str) -> requests.Response:
+        """UniProt search endpoint, for ``sec_acc:A OR sec_acc:B ...`` queries (one page)."""
+        wanted = set(UNIPROT_SECONDARY_SEARCH_TERM.findall(query))
+        assert wanted, f"Unexpected UniProt search: {query}"
+        return self._uniprot_reply(
+            [entry for entry in self._uniprot_entries if wanted & set(entry_accessions(entry)[1:])]
         )
+
+    @staticmethod
+    def _uniprot_reply(entries: list[ET.Element]) -> requests.Response:
+        """Wrap UniProt entries in a ``<uniprot>`` document, as both endpoints do."""
+        entry_xml = "".join(ET.tostring(entry, encoding="unicode") for entry in entries)
+        body = f'<?xml version="1.0" encoding="UTF-8"?><uniprot xmlns="{UNIPROT_NAMESPACE}">{entry_xml}</uniprot>'
         return make_response(200, body.encode())
 
     def _interpro(self, accession: str) -> requests.Response:

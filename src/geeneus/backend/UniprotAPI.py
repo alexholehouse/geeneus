@@ -48,6 +48,21 @@ ET.register_namespace("", UNIPROT_NAMESPACE)
 # Source: https://rest.uniprot.org/docs/ (UniProtKB "accessions" endpoint)
 UNIPROT_ACCESSIONS_URL: Final = "https://rest.uniprot.org/uniprotkb/accessions"
 
+# The accessions endpoint only finds entries by their *primary* accession. An
+# old accession that's been merged into another entry (so it's now one of that
+# entry's secondary accessions) gets nothing back, so we look for those
+# afterwards by searching the sec_acc field. Checked December 2026: B4DY49,
+# merged into P42685, gets an empty reply from the accessions endpoint but
+# P42685 from a sec_acc search.
+# Source: https://www.uniprot.org/help/query-fields
+UNIPROT_SEARCH_URL: Final = "https://rest.uniprot.org/uniprotkb/search"
+UNIPROT_SECONDARY_ACCESSION_FIELD: Final = "sec_acc"
+
+# Search results come at most 500 to a page (UniProt's own error message for
+# more: "'size' must be less than or equal to 500"), each linking to the next
+# with a Link header. Source: https://www.uniprot.org/help/pagination
+UNIPROT_SEARCH_PAGE_SIZE: Final = 500
+
 # The accessions endpoint accepts at most 1000 accessions per request (its
 # own error message: "Only '1000' accessions are allowed in each request").
 # Entries are ~50-150 kB of XML each, so we ask for 100 at a time to keep
@@ -665,7 +680,8 @@ class UniprotAPI:
         -------
         UniprotFetchResult
             Parsed records and the accessions that failed. Anything in
-            neither wasn't found by UniProt.
+            neither wasn't found by UniProt (or was split into several
+            entries, so it can't be resolved to one).
         """
         result = UniprotFetchResult()
         unique_accessions = list(dict.fromkeys(accessions))
@@ -673,13 +689,29 @@ class UniprotAPI:
         for batch_start in range(0, len(unique_accessions), UNIPROT_BATCH_SIZE):
             batch = unique_accessions[batch_start : batch_start + UNIPROT_BATCH_SIZE]
             self._fetch_batch(batch, result)
+
+        # anything still missing may be an old accession that's since been
+        # merged into another entry, which the accessions endpoint can't find
+        missing = [
+            accession
+            for accession in unique_accessions
+            if accession not in result.records and accession not in result.failed
+        ]
+        for batch_start in range(0, len(missing), UNIPROT_BATCH_SIZE):
+            self._fetch_by_secondary_accession(missing[batch_start : batch_start + UNIPROT_BATCH_SIZE], result)
         return result
 
     def _fetch_batch(self, accessions: Sequence[str], result: UniprotFetchResult) -> None:
-        """Fetch one batch of accessions into ``result``.
+        """Fetch one batch of accessions by their primary accession into ``result``.
 
         If UniProt rejects the batch as a bad request, it's split in half and
         each half retried, so one odd accession can't sink the rest.
+
+        Only primary accessions are matched here. An entry in the reply may
+        list a requested accession as secondary, but other entries we didn't
+        ask for could list it too (when an entry is split in two, both halves
+        keep the old accession), so that's left to
+        ``_fetch_by_secondary_accession``, which sees every entry that does.
 
         Parameters
         ----------
@@ -704,36 +736,166 @@ class UniprotAPI:
             self._fetch_batch(accessions[middle:], result)
             return
 
+        entries = self._entries_from_reply(response, accessions, result)
+        if entries is None:
+            return
+
+        entries_by_primary_accession = {
+            entry_accessions(entry)[0]: entry for entry in entries if entry_accessions(entry)
+        }
+        for accession, query_accession in zip(accessions, query_accessions, strict=True):
+            matched_entry = entries_by_primary_accession.get(query_accession)
+            if matched_entry is not None:
+                self._store_entry(accession, matched_entry, result)
+
+    def _fetch_by_secondary_accession(self, accessions: Sequence[str], result: UniprotFetchResult) -> None:
+        """Look for accessions that other entries now list as secondary.
+
+        One search finds every entry listing any of the accessions. An
+        accession listed by exactly one entry gets that entry. One listed by
+        several was split up (demerged), so there's no single right answer
+        and it's left out with a warning, like any other accession UniProt
+        doesn't have.
+
+        Parameters
+        ----------
+        accessions : sequence of str
+            At most ``UNIPROT_BATCH_SIZE`` well-formed accessions that weren't
+            found by primary accession.
+        result : UniprotFetchResult
+            Collects records and failures.
+        """
+        query_accessions = [uniprot_query_accession(accession) for accession in accessions]
+        query = " OR ".join(
+            f"{UNIPROT_SECONDARY_ACCESSION_FIELD}:{query_accession}"
+            for query_accession in dict.fromkeys(query_accessions)
+        )
+        entries = self._search_entries(query, accessions, result)
+        if entries is None:
+            return
+
+        entries_by_secondary_accession: dict[str, list[ET.Element]] = {}
+        for entry in entries:
+            for secondary_accession in entry_accessions(entry)[1:]:
+                entries_by_secondary_accession.setdefault(secondary_accession, []).append(entry)
+
+        found = 0
+        for accession, query_accession in zip(accessions, query_accessions, strict=True):
+            listing_entries = entries_by_secondary_accession.get(query_accession, [])
+            if len(listing_entries) == 1:
+                self._store_entry(accession, listing_entries[0], result)
+                found += 1
+            elif len(listing_entries) > 1:
+                primary_accessions = ", ".join(entry_accessions(entry)[0] for entry in listing_entries)
+                logger.warning(
+                    "%s was split into %d UniProt entries (%s), so it can't be resolved to one",
+                    accession,
+                    len(listing_entries),
+                    primary_accessions,
+                )
+
+        if found:
+            logger.info(
+                "Found %d of %d accession(s) as secondary accessions of other UniProt entries", found, len(accessions)
+            )
+
+    def _search_entries(
+        self, query: str, accessions: Sequence[str], result: UniprotFetchResult
+    ) -> list[ET.Element] | None:
+        """Run a UniProt search and return the entries from every page of results.
+
+        Parameters
+        ----------
+        query : str
+            UniProt query, e.g. ``"sec_acc:B4DY49 OR sec_acc:Q13128"``.
+        accessions : sequence of str
+            The accessions the search is for, marked as failed if it fails.
+        result : UniprotFetchResult
+            Collects failures.
+
+        Returns
+        -------
+        list of Element or None
+            Every ``<entry>`` found, or None if any page couldn't be retrieved.
+        """
+        url: str | None = UNIPROT_SEARCH_URL
+        params: dict[str, str] | None = {"query": query, "format": "xml", "size": str(UNIPROT_SEARCH_PAGE_SIZE)}
+        visited_urls = set()
+        entries: list[ET.Element] = []
+
+        while url is not None and url not in visited_urls:
+            visited_urls.add(url)
+            try:
+                response = self.http.request(UNIPROT, "GET", url, params=params)
+            except NetworkError as error:
+                logger.warning("Couldn't search UniProt for %d secondary accession(s): %s", len(accessions), error)
+                result.failed.update(accessions)
+                return None
+
+            page = self._entries_from_reply(response, accessions, result)
+            if page is None:
+                return None
+            entries.extend(page)
+
+            # each page links to the next one, and the link carries the query
+            url = response.links.get("next", {}).get("url")
+            params = None
+        return entries
+
+    @staticmethod
+    def _entries_from_reply(
+        response: requests.Response, accessions: Sequence[str], result: UniprotFetchResult
+    ) -> list[ET.Element] | None:
+        """Read the entries out of a UniProt XML reply.
+
+        Parameters
+        ----------
+        response : requests.Response
+            The reply.
+        accessions : sequence of str
+            The accessions it's for, marked as failed if it can't be used.
+        result : UniprotFetchResult
+            Collects failures.
+
+        Returns
+        -------
+        list of Element or None
+            The ``<entry>`` elements, or None if the reply wasn't HTTP 200 or
+            wasn't readable XML.
+        """
         if response.status_code != requests.codes.ok:
             logger.warning(
                 "UniProt returned HTTP %d for %s: %s", response.status_code, list(accessions), response.text[:200]
             )
             result.failed.update(accessions)
-            return
+            return None
 
         try:
             root = ET.fromstring(response.content)
         except ET.ParseError as error:
             logger.warning("UniProt returned unreadable XML for %d entries: %s", len(accessions), error)
             result.failed.update(accessions)
-            return
+            return None
+        return root.findall("u:entry", NS)
 
-        # map every accession an entry is known by (primary and secondary)
-        # back to that entry
-        entries_by_accession: dict[str, ET.Element] = {}
-        for entry in root.findall("u:entry", NS):
-            for known_accession in entry_accessions(entry):
-                entries_by_accession.setdefault(known_accession, entry)
+    @staticmethod
+    def _store_entry(accession: str, entry: ET.Element, result: UniprotFetchResult) -> None:
+        """Parse an entry into a record for ``accession``, or mark it failed if it can't be parsed.
 
-        for accession, query_accession in zip(accessions, query_accessions, strict=True):
-            matched_entry = entries_by_accession.get(query_accession)
-            if matched_entry is None:
-                continue
-            try:
-                result.records[accession] = parse_uniprot_entry(accession, matched_entry)
-            except UniprotAPIException as error:
-                logger.warning("Skipping UniProt entry for %s: %s", accession, error)
-                result.failed.add(accession)
+        Parameters
+        ----------
+        accession : str
+            The requested accession (the record is stored under it).
+        entry : Element
+            Its ``<entry>`` element.
+        result : UniprotFetchResult
+            Collects the record or the failure.
+        """
+        try:
+            result.records[accession] = parse_uniprot_entry(accession, entry)
+        except UniprotAPIException as error:
+            logger.warning("Skipping UniProt entry for %s: %s", accession, error)
+            result.failed.add(accession)
 
     def fetch_pfam_domains(self, record: ProteinObject) -> list[dict[str, Any]]:
         """Fetch Pfam domain coordinates for a UniProt record from InterPro.

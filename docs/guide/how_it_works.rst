@@ -43,7 +43,9 @@ Anything NCBI couldn't supply is noted. A UniProt accession goes on to step 5, a
 5. Fetching from UniProt
 ------------------------
 
-UniProt accessions (shortcut ones from step 3 plus any NCBI couldn't supply) are fetched from UniProt's ``/uniprotkb/accessions`` endpoint, 100 at a time. UniProt also leaves out entries it doesn't have, so entries are matched back by their accessions (primary *and* secondary, since an old accession may have been merged into a newer entry). UniProt rejects a whole request if any accession in it is malformed, so a rejected request is split in half and each half retried, which isolates the bad one.
+UniProt accessions (shortcut ones from step 3 plus any NCBI couldn't supply) are fetched from UniProt's ``/uniprotkb/accessions`` endpoint, 100 at a time. UniProt also leaves out entries it doesn't have, so entries are matched back by their primary accession. UniProt rejects a whole request if any accession in it is malformed, so a rejected request is split in half and each half retried, which isolates the bad one.
+
+That endpoint only knows primary accessions, though, and old accessions get merged into newer entries all the time (``B4DY49`` is now part of ``P42685``, for example). So anything still missing is looked for with one more search, which finds every entry listing those accessions as secondary (up to 100 accessions per search). An accession listed by exactly one entry gets that entry's record. Occasionally an entry gets split up (ubiquitin's old ``P62988`` became four entries), so its accession is listed by several. There's no single right answer for those, so they're treated as missing, with a warning.
 
 
 6. Parsing

@@ -1,23 +1,59 @@
 """Parsing recorded UniProt entries and InterPro replies."""
 
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 import pytest
+import requests
 
+from geeneus.backend import Networking
+from geeneus.backend.Networking import UNIPROT, HttpClient, RateLimiter
 from geeneus.backend.ProteinObject import ProteinObject
 from geeneus.backend.UniprotAPI import (
     NS,
+    UNIPROT_ACCESSIONS_URL,
+    UNIPROT_NAMESPACE,
+    UNIPROT_SEARCH_PAGE_SIZE,
+    UNIPROT_SEARCH_URL,
     UniprotAPI,
     UniprotAPIException,
     iter_uniprot_xml_entries,
     parse_interpro_pfam_domains,
     parse_uniprot_entry,
 )
-from tests.conftest import DATA_DIR, UNIPROT_FIXTURE, ReplayServer, present
+from tests.conftest import DATA_DIR, UNIPROT_FIXTURE, FakeSession, ReplayServer, make_response, present
 
 UNIPROT_ISOFORM_PROTEINS = ["P42685", "Q13480", "Q9UQB8", "P19020", "Q14814", "Q9UK53"]
+
+# fast enough that tests using the real HTTP client never wait on the rate limiter
+INSTANT_REQUESTS_PER_SECOND = 1e6
+
+# Two made-up, minimal entries that both list ubiquitin's old accession P62988
+# as secondary, as the four entries it was split into really do (checked
+# December 2026). They're never parsed, so they don't need any other fields.
+DEMERGED_ENTRIES = [
+    f"<entry><accession>{primary}</accession><accession>P62988</accession></entry>" for primary in ("P0CG47", "P0CG48")
+]
+
+
+@pytest.fixture
+def instant_uniprot_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let UniProt requests from the real HTTP client through without waiting."""
+    monkeypatch.setitem(Networking._RATE_LIMITERS, UNIPROT.name, RateLimiter(INSTANT_REQUESTS_PER_SECOND))
+
+
+def queued_api(replies: list[requests.Response]) -> tuple[UniprotAPI, FakeSession]:
+    """A UniprotAPI whose requests get ``replies``, in order, and are recorded."""
+    session = FakeSession(list(replies))
+    return UniprotAPI(HttpClient(max_retries=0, session=session)), session
+
+
+def uniprot_xml(*entries: str, headers: Mapping[str, str] | None = None) -> requests.Response:
+    """A UniProt XML reply holding the given ``<entry>`` elements."""
+    body = f'<?xml version="1.0" encoding="UTF-8"?><uniprot xmlns="{UNIPROT_NAMESPACE}">{"".join(entries)}</uniprot>'
+    return make_response(200, body.encode(), headers)
 
 
 def _variant_keys(protein: ProteinObject) -> list[tuple[Any, ...]]:
@@ -112,14 +148,80 @@ def test_iter_uniprot_xml_entries_streams_every_entry() -> None:
 
 
 def test_fetch_records_matches_by_accession_not_position(replay_server: ReplayServer) -> None:
-    # B4DY49 is a secondary accession of P42685; Q9ZZZ9 is well formed but isn't a current entry
+    # B4DY49 is a secondary accession of P42685 (so it's found by the search
+    # that follows); Q9ZZZ9 is well formed but isn't a current entry
     result = UniprotAPI(replay_server).fetch_records(["Q9ZZZ9", "B4DY49", "P05923"])
 
     assert set(result.records) == {"B4DY49", "P05923"}
     assert result.records["B4DY49"].get_gene_name() == "FRK"
     assert result.records["P05923"].get_gene_name() == "vpu"
     assert not result.failed
+    assert [call.url for call in replay_server.calls] == [UNIPROT_ACCESSIONS_URL, UNIPROT_SEARCH_URL]
+
+
+def test_merged_accessions_are_found_by_searching_secondary_accessions(replay_server: ReplayServer) -> None:
+    # B4DY49 was merged into P42685, so the accessions endpoint gives nothing back for it
+    result = UniprotAPI(replay_server).fetch_records(["B4DY49"])
+
+    record = result.records["B4DY49"]
+    assert (record.get_gene_name(), record.uniprot_accession) == ("FRK", "P42685")
+    assert [call.url for call in replay_server.calls] == [UNIPROT_ACCESSIONS_URL, UNIPROT_SEARCH_URL]
+    assert replay_server.calls[1].fields["query"] == "sec_acc:B4DY49"
+
+
+def test_secondary_accessions_are_only_searched_for_when_something_is_missing(replay_server: ReplayServer) -> None:
+    result = UniprotAPI(replay_server).fetch_records(["P42685", "P05923"])
+
+    assert set(result.records) == {"P42685", "P05923"}
     assert len(replay_server.calls) == 1
+
+
+def test_secondary_accessions_in_the_first_reply_are_still_searched_for(replay_server: ReplayServer) -> None:
+    # P42685's entry (which lists B4DY49) comes back for P42685, but other
+    # entries might list B4DY49 too, and only the search can tell
+    result = UniprotAPI(replay_server).fetch_records(["P42685", "B4DY49", "Q9ZZZ9"])
+
+    assert set(result.records) == {"P42685", "B4DY49"}
+    assert not result.failed
+    assert [call.url for call in replay_server.calls] == [UNIPROT_ACCESSIONS_URL, UNIPROT_SEARCH_URL]
+    assert replay_server.calls[1].fields["query"] == "sec_acc:B4DY49 OR sec_acc:Q9ZZZ9"
+
+
+@pytest.mark.usefixtures("instant_uniprot_limits")
+def test_demerged_accessions_arent_resolved_to_one_entry(caplog: pytest.LogCaptureFixture) -> None:
+    api, _session = queued_api([uniprot_xml(), uniprot_xml(*DEMERGED_ENTRIES)])
+
+    result = api.fetch_records(["P62988"])
+
+    assert result.records == {}
+    assert result.failed == set()
+    assert "P62988 was split into 2 UniProt entries (P0CG47, P0CG48)" in caplog.text
+
+
+@pytest.mark.usefixtures("instant_uniprot_limits")
+def test_the_secondary_search_reads_every_page(uniprot_entries: dict[str, ET.Element]) -> None:
+    next_page_url = f"{UNIPROT_SEARCH_URL}?query=sec_acc%3AB4DY49&cursor=abc123&format=xml&size=500"
+    first_page = uniprot_xml(headers={"Link": f'<{next_page_url}>; rel="next"'})
+    second_page = uniprot_xml(ET.tostring(uniprot_entries["P42685"], encoding="unicode"))
+    api, session = queued_api([uniprot_xml(), first_page, second_page])
+
+    result = api.fetch_records(["B4DY49"])
+
+    assert result.records["B4DY49"].get_gene_name() == "FRK"
+    assert [sent["url"] for sent in session.sent] == [UNIPROT_ACCESSIONS_URL, UNIPROT_SEARCH_URL, next_page_url]
+    assert session.sent[1]["params"]["size"] == str(UNIPROT_SEARCH_PAGE_SIZE)
+    # the next page's link already carries the query
+    assert session.sent[2]["params"] is None
+
+
+@pytest.mark.usefixtures("instant_uniprot_limits")
+def test_a_failed_secondary_search_marks_its_accessions_failed() -> None:
+    api, _session = queued_api([uniprot_xml(), make_response(500)])
+
+    result = api.fetch_records(["B4DY49", "Q9ZZZ9"])
+
+    assert result.records == {}
+    assert result.failed == {"B4DY49", "Q9ZZZ9"}
 
 
 def test_fetch_records_isolates_malformed_accessions(replay_server: ReplayServer) -> None:
