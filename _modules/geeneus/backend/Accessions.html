@@ -1,0 +1,429 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>geeneus.backend.Accessions &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">geeneus.backend.Accessions</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for geeneus.backend.Accessions</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Accession number classification (private)</span>
+<span class="c1">#</span>
+<span class="c1"># Copyright 2012-2026 by Alex Holehouse - see LICENSE for more info</span>
+<span class="c1"># Contact at alex.holehouse@wustl.edu</span>
+
+<span class="sd">"""Work out what kind of protein accession a string is from its format alone.</span>
+
+<span class="sd">This lets geeneus decide which database to ask (NCBI or UniProt) and lets us</span>
+<span class="sd">avoid sending queries that have no hope of matching anything to remote</span>
+<span class="sd">servers. Everything here is pure string handling - no networking.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Final</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># Accession type codes. These numbers are part of the public API (they're the</span>
+<span class="c1"># first element of ProteinManager.get_ID_type()), so they're kept identical to</span>
+<span class="c1"># geeneus &lt;= 0.1.9.</span>
+<span class="n">IPI_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="o">-</span><span class="mi">2</span>
+<span class="n">UNKNOWN_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+<span class="n">GI_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="n">REFSEQ_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">1</span>
+<span class="n">UNIPROT_IN_NCBI_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">DDBJ_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">3</span>
+<span class="n">GENBANK_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="n">EMBL_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">5</span>
+<span class="n">PDB_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">6</span>
+<span class="n">UNIPROT_CODE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">7</span>
+
+<span class="c1"># Human readable names for each code. UniProt accessions get the same label</span>
+<span class="c1"># whether or not we expect NCBI to hold them (codes 2 and 7), because there's</span>
+<span class="c1"># no way to tell Swiss-Prot and TrEMBL apart from the accession alone. Code 8</span>
+<span class="c1"># has never been returned but is kept so existing lookups don't break.</span>
+<span class="n">IDTYPES</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="n">IPI_CODE</span><span class="p">:</span> <span class="s2">"International Protein Index"</span><span class="p">,</span>
+    <span class="n">UNKNOWN_CODE</span><span class="p">:</span> <span class="s2">"Unknown protein accession type"</span><span class="p">,</span>
+    <span class="n">GI_CODE</span><span class="p">:</span> <span class="s2">"GI"</span><span class="p">,</span>
+    <span class="n">REFSEQ_CODE</span><span class="p">:</span> <span class="s2">"RefSeq"</span><span class="p">,</span>
+    <span class="n">UNIPROT_IN_NCBI_CODE</span><span class="p">:</span> <span class="s2">"UniProtKB/Swiss-Prot"</span><span class="p">,</span>
+    <span class="n">DDBJ_CODE</span><span class="p">:</span> <span class="s2">"DDBJ"</span><span class="p">,</span>
+    <span class="n">GENBANK_CODE</span><span class="p">:</span> <span class="s2">"GenBank"</span><span class="p">,</span>
+    <span class="n">EMBL_CODE</span><span class="p">:</span> <span class="s2">"EMBL"</span><span class="p">,</span>
+    <span class="n">PDB_CODE</span><span class="p">:</span> <span class="s2">"PDB"</span><span class="p">,</span>
+    <span class="n">UNIPROT_CODE</span><span class="p">:</span> <span class="s2">"UniProtKB/Swiss-Prot"</span><span class="p">,</span>
+    <span class="mi">8</span><span class="p">:</span> <span class="s2">"Unknown protein accession type"</span><span class="p">,</span>
+<span class="p">}</span>
+
+<span class="c1"># Label used for UniProt entry names (e.g. FRK_HUMAN) in other_accessions lists</span>
+<span class="n">SWISSPROT_LOCUS_LABEL</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"Swissprot-Locus"</span>
+
+<span class="c1"># ---------------------------------------------------------------------------</span>
+<span class="c1"># Accession formats. All patterns are anchored and applied to an upper-case</span>
+<span class="c1"># accession with any ".version" suffix removed.</span>
+
+<span class="c1"># RefSeq protein prefixes (AP_, NP_, XP_, YP_, WP_; ZP_ is retired but was</span>
+<span class="c1"># accepted by earlier geeneus versions). Source: NCBI RefSeq accession table,</span>
+<span class="c1"># https://www.ncbi.nlm.nih.gov/books/NBK21091/table/ch18.T.refseq_accession_numbers_and_mole/</span>
+<span class="n">REFSEQ_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^(?:AP|NP|XP|YP|WP|ZP)_\d+$"</span><span class="p">)</span>
+
+<span class="c1"># GI numbers, either bare digits or with a "GI|" / "GI" prefix</span>
+<span class="n">GI_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^(?:GI\|?)?\d+$"</span><span class="p">)</span>
+
+<span class="c1"># PDB IDs are a digit followed by three alphanumerics, optionally with a chain</span>
+<span class="c1"># suffix (e.g. 2YMB_A). Source: https://www.wwpdb.org/documentation/file-format</span>
+<span class="n">PDB_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\d[A-Z0-9]</span><span class="si">{3}</span><span class="s2">(?:_[A-Z0-9]{1,4})?$"</span><span class="p">)</span>
+
+<span class="c1"># A PDB chain exactly as NCBI's protein database names it (entry, underscore,</span>
+<span class="c1"># chain, no version). Only these can be translated to GIs in batches: esummary</span>
+<span class="c1"># rejects bare entry IDs (2YMB) and versioned chains (2YMB_A.1) as invalid</span>
+<span class="c1"># (checked December 2026).</span>
+<span class="n">PDB_CHAIN_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^\d[A-Z0-9]</span><span class="si">{3}</span><span class="s2">_[A-Z0-9]{1,4}$"</span><span class="p">)</span>
+
+<span class="c1"># UniProtKB accession format, with an optional isoform suffix (e.g. P12345-2).</span>
+<span class="c1"># Source: https://www.uniprot.org/help/accession_numbers</span>
+<span class="n">UNIPROT_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^(?:[OPQ][0-9][A-Z0-9]</span><span class="si">{3}</span><span class="s2">[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]</span><span class="si">{2}</span><span class="s2">[0-9]){1,2})(?:-\d+)?$"</span>
+<span class="p">)</span>
+
+<span class="c1"># Old-style 6 character accessions starting with O, P or Q are the ones we</span>
+<span class="c1"># expect NCBI to mirror, so they're tried at NCBI first (code 2). Everything</span>
+<span class="c1"># else UniProt-shaped goes to UniProt directly when shortcutting is on.</span>
+<span class="n">UNIPROT_IN_NCBI_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[OPQ][0-9][A-Z0-9]</span><span class="si">{3}</span><span class="s2">[0-9](?:-\d+)?$"</span><span class="p">)</span>
+
+<span class="c1"># UniProt isoform suffix, which we strip before looking anything up</span>
+<span class="n">UNIPROT_ISOFORM_SUFFIX</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-\d+$"</span><span class="p">)</span>
+
+<span class="c1"># International Protein Index IDs (retired in 2011, so neither NCBI nor UniProt</span>
+<span class="c1"># can look them up, but they're still a valid accession type)</span>
+<span class="n">IPI_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^IPI\d+$"</span><span class="p">)</span>
+
+<span class="c1"># INSDC (GenBank/EMBL/DDBJ) protein IDs are 3 letters followed by 5 or 7 digits</span>
+<span class="n">INSDC_PROTEIN_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"^[A-Z]</span><span class="si">{3}</span><span class="s2">(?:\d</span><span class="si">{5}</span><span class="s2">|\d</span><span class="si">{7}</span><span class="s2">)$"</span><span class="p">)</span>
+
+<span class="c1"># Which INSDC partner issued a protein ID, keyed by its first letter. Source:</span>
+<span class="c1"># "protein" rows of https://www.ncbi.nlm.nih.gov/genbank/acc_prefix/</span>
+<span class="c1"># (retrieved 2026-12-27). NCBI-issued IDs are reported as GenBank.</span>
+<span class="n">INSDC_PROTEIN_PREFIX_TO_CODE</span><span class="p">:</span> <span class="n">Final</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="o">**</span><span class="p">{</span><span class="n">letter</span><span class="p">:</span> <span class="n">GENBANK_CODE</span> <span class="k">for</span> <span class="n">letter</span> <span class="ow">in</span> <span class="s2">"ADEHJKMNOPQRTUWXY"</span><span class="p">},</span>
+    <span class="o">**</span><span class="p">{</span><span class="n">letter</span><span class="p">:</span> <span class="n">DDBJ_CODE</span> <span class="k">for</span> <span class="n">letter</span> <span class="ow">in</span> <span class="s2">"BFGILZ"</span><span class="p">},</span>
+    <span class="o">**</span><span class="p">{</span><span class="n">letter</span><span class="p">:</span> <span class="n">EMBL_CODE</span> <span class="k">for</span> <span class="n">letter</span> <span class="ow">in</span> <span class="s2">"CSV"</span><span class="p">},</span>
+<span class="p">}</span>
+
+
+<div class="viewcode-block" id="strip_version">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Accessions.strip_version">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">strip_version</span><span class="p">(</span><span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Remove a trailing ``.version`` from an accession.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession, e.g. ``"NP_002736.3"``.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The accession up to (but not including) the first ``"."``, e.g.</span>
+<span class="sd">        ``"NP_002736"``. Strings without a version are returned unchanged.</span>
+<span class="sd">    """</span>
+    <span class="n">dot_position</span> <span class="o">=</span> <span class="n">accession</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">dot_position</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">accession</span><span class="p">[:</span><span class="n">dot_position</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">accession</span></div>
+
+
+
+<div class="viewcode-block" id="classify_accession">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Accessions.classify_accession">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">classify_accession</span><span class="p">(</span><span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the accession type code for an accession string.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Any protein accession. Case and a trailing ``.version`` are ignored.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    int</span>
+<span class="sd">        One of the ``*_CODE`` constants defined in this module.</span>
+<span class="sd">        ``UNKNOWN_CODE`` (-1) means the string doesn't look like any</span>
+<span class="sd">        accession we know how to look up.</span>
+<span class="sd">    """</span>
+    <span class="n">candidate</span> <span class="o">=</span> <span class="n">strip_version</span><span class="p">(</span><span class="n">accession</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">())</span>
+
+    <span class="c1"># the order matters: GIs are all digits so must be caught before PDB IDs,</span>
+    <span class="c1"># and RefSeq IDs contain underscores which nothing else allows</span>
+    <span class="k">if</span> <span class="n">REFSEQ_PATTERN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">candidate</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">REFSEQ_CODE</span>
+
+    <span class="k">if</span> <span class="n">GI_PATTERN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">candidate</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">GI_CODE</span>
+
+    <span class="k">if</span> <span class="n">PDB_PATTERN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">candidate</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">PDB_CODE</span>
+
+    <span class="k">if</span> <span class="n">UNIPROT_PATTERN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">candidate</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">UNIPROT_IN_NCBI_PATTERN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">candidate</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">UNIPROT_IN_NCBI_CODE</span>
+        <span class="k">return</span> <span class="n">UNIPROT_CODE</span>
+
+    <span class="k">if</span> <span class="n">IPI_PATTERN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">candidate</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">IPI_CODE</span>
+
+    <span class="k">if</span> <span class="n">INSDC_PROTEIN_PATTERN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">candidate</span><span class="p">):</span>
+        <span class="k">return</span> <span class="n">INSDC_PROTEIN_PREFIX_TO_CODE</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">candidate</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">UNKNOWN_CODE</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">UNKNOWN_CODE</span></div>
+
+
+
+<div class="viewcode-block" id="ID_type">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Accessions.ID_type">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">ID_type</span><span class="p">(</span><span class="n">ProteinID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Classify an accession, returning ``[code, type name]``.</span>
+
+<span class="sd">    Kept with its original name and return shape because it's exposed through</span>
+<span class="sd">    ``ProteinManager.get_ID_type()``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    ProteinID : object</span>
+<span class="sd">        The accession. Anything that isn't a string (e.g. the old ``-1``</span>
+<span class="sd">        sentinel) is reported as unknown.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of [int, str]</span>
+<span class="sd">        The type code and its human readable name from ``IDTYPES``.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ProteinID</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">return</span> <span class="p">[</span><span class="n">UNKNOWN_CODE</span><span class="p">,</span> <span class="n">IDTYPES</span><span class="p">[</span><span class="n">UNKNOWN_CODE</span><span class="p">]]</span>
+
+    <span class="n">code</span> <span class="o">=</span> <span class="n">classify_accession</span><span class="p">(</span><span class="n">ProteinID</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">code</span><span class="p">,</span> <span class="n">IDTYPES</span><span class="p">[</span><span class="n">code</span><span class="p">]]</span></div>
+
+
+
+<div class="viewcode-block" id="is_uniprot_code">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Accessions.is_uniprot_code">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_uniprot_code</span><span class="p">(</span><span class="n">code</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return True if an accession type code is one of the UniProt codes.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    code : int</span>
+<span class="sd">        Accession type code from ``classify_accession``.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    bool</span>
+<span class="sd">        True for ``UNIPROT_IN_NCBI_CODE`` and ``UNIPROT_CODE``.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">code</span> <span class="ow">in</span> <span class="p">(</span><span class="n">UNIPROT_IN_NCBI_CODE</span><span class="p">,</span> <span class="n">UNIPROT_CODE</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="is_pdb_chain">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Accessions.is_pdb_chain">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">is_pdb_chain</span><span class="p">(</span><span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return True if an accession is an unversioned PDB chain ID like ``2YMB_A``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Any accession. Case and surrounding whitespace are ignored, but a</span>
+<span class="sd">        ``.version`` suffix isn't: versioned chains don't count.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    bool</span>
+<span class="sd">        True if it matches ``PDB_CHAIN_PATTERN``, so NCBI's esummary can</span>
+<span class="sd">        translate it.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">PDB_CHAIN_PATTERN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">accession</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">())</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="strip_uniprot_isoform">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Accessions.strip_uniprot_isoform">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">strip_uniprot_isoform</span><span class="p">(</span><span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Remove an isoform suffix (e.g. ``-2``) from a UniProt accession.</span>
+
+<span class="sd">    geeneus stores and returns the canonical record for isoform accessions,</span>
+<span class="sd">    so ``Q96QD8-1`` and ``Q96QD8`` share one datastore entry.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Upper-case accession.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The accession without its isoform suffix. Non-UniProt accessions are</span>
+<span class="sd">        returned unchanged.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">is_uniprot_code</span><span class="p">(</span><span class="n">classify_accession</span><span class="p">(</span><span class="n">accession</span><span class="p">)):</span>
+        <span class="k">return</span> <span class="n">UNIPROT_ISOFORM_SUFFIX</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">accession</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">accession</span></div>
+
+
+
+<div class="viewcode-block" id="ncbi_query_id">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Accessions.ncbi_query_id">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">ncbi_query_id</span><span class="p">(</span><span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Convert a datastore key into the ID string we send to NCBI.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Upper-case accession, e.g. ``"GI|61742777"``.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The ID with any ``GI|``/``GI`` prefix removed, so GIs are sent as</span>
+<span class="sd">        plain digits (which is what NCBI's own records list them as).</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">classify_accession</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span> <span class="o">==</span> <span class="n">GI_CODE</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">accession</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"GI"</span><span class="p">)</span><span class="o">.</span><span class="n">removeprefix</span><span class="p">(</span><span class="s2">"|"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">accession</span></div>
+
+
+
+<div class="viewcode-block" id="uniprot_query_accession">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Accessions.uniprot_query_accession">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">uniprot_query_accession</span><span class="p">(</span><span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Convert a datastore key into the accession we send to UniProt.</span>
+
+<span class="sd">    UniProt's REST API rejects an entire batch if any accession carries a</span>
+<span class="sd">    version or is otherwise malformed, so we strip both versions and isoform</span>
+<span class="sd">    suffixes.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Upper-case UniProt accession, e.g. ``"P42685.1"``.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The bare accession, e.g. ``"P42685"``.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="n">strip_uniprot_isoform</span><span class="p">(</span><span class="n">strip_version</span><span class="p">(</span><span class="n">accession</span><span class="p">))</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

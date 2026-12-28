@@ -1,0 +1,222 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Working on geeneus &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=37f418d5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Changelog" href="changelog.html" />
+    <link rel="prev" title="Upgrading from 0.1.x" href="upgrading.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Working on geeneus</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#setting-up">Setting up</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#how-the-repository-is-laid-out">How the repository is laid out</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#running-the-tests">Running the tests</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#linting-and-type-checking">Linting and type checking</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#building-the-docs">Building the docs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#releasing">Releasing</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Working on geeneus</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/development.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="working-on-geeneus">
+<h1>Working on geeneus<a class="headerlink" href="#working-on-geeneus" title="Link to this heading"></a></h1>
+<p>Bug reports and fixes are very welcome over on <a class="reference external" href="https://github.com/alexholehouse/geeneus">GitHub</a>. Here’s how to get set up.</p>
+<section id="setting-up">
+<h2>Setting up<a class="headerlink" href="#setting-up" title="Link to this heading"></a></h2>
+<p>Clone the repository and do an editable install with the development and docs extras:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/alexholehouse/geeneus.git
+<span class="nb">cd</span><span class="w"> </span>geeneus
+pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span><span class="s2">".[dev,docs]"</span>
+</pre></div>
+</div>
+</section>
+<section id="how-the-repository-is-laid-out">
+<h2>How the repository is laid out<a class="headerlink" href="#how-the-repository-is-laid-out" title="Link to this heading"></a></h2>
+<p>geeneus uses the standard <code class="docutils literal notranslate"><span class="pre">src/</span></code> layout:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>geeneus/
+├── pyproject.toml        # packaging, dependencies and tool settings (pytest, ruff, mypy)
+├── README.md
+├── CHANGES.txt
+├── LICENSE.txt
+├── MANIFEST.in           # extra files for the source distribution
+├── .readthedocs.yaml     # Read the Docs build settings
+├── .github/workflows/    # GitHub Actions: tests on Python 3.11-3.15, ruff and mypy, and publishing these docs
+├── src/
+│   └── geeneus/          # the package itself
+│       ├── Proteome.py   # ProteinManager, the public API
+│       ├── Genome.py     # GeneManager (not implemented)
+│       └── backend/      # networking, parsing and record handling
+├── tests/
+│   ├── conftest.py       # the replay server and shared fixtures
+│   ├── data/             # recorded server responses
+│   ├── test_*.py         # the offline test-suite (plus test_readme.py, which is live)
+│   └── legacy/           # the original live-server tests
+└── docs/                 # these docs
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">pytest</span></code> is set up to import geeneus straight from <code class="docutils literal notranslate"><span class="pre">src/</span></code>, so the tests always run against your checkout, even if some other copy of geeneus is installed.</p>
+</section>
+<section id="running-the-tests">
+<h2>Running the tests<a class="headerlink" href="#running-the-tests" title="Link to this heading"></a></h2>
+<p>The default test-suite runs offline against recorded server responses (in <code class="docutils literal notranslate"><span class="pre">tests/data</span></code>), so it’s quick and needs no network connection:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pytest
+</pre></div>
+</div>
+<p>The original tests from 0.1.x (in <code class="docutils literal notranslate"><span class="pre">tests/legacy</span></code>) talk to the live NCBI, UniProt and InterPro servers. They’re marked <code class="docutils literal notranslate"><span class="pre">network</span></code> and skipped by default. To run them:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">GEENEUS_TEST_EMAIL</span><span class="o">=</span><span class="s2">"your.email@example.com"</span><span class="w"> </span>pytest<span class="w"> </span>-m<span class="w"> </span>network
+</pre></div>
+</div>
+<p>The same marker covers <code class="docutils literal notranslate"><span class="pre">tests/test_readme.py</span></code>, which runs every example in <code class="docutils literal notranslate"><span class="pre">README.md</span></code> (so the README can’t drift out of date without a test noticing).</p>
+<p><code class="docutils literal notranslate"><span class="pre">GEENEUS_TEST_EMAIL</span></code> is the contact address sent to NCBI. It’s optional, but please set it to a real address when running against the live servers. Some of the live tests check values that the databases update from time to time, so a failure there might just mean a record has changed.</p>
+</section>
+<section id="linting-and-type-checking">
+<h2>Linting and type checking<a class="headerlink" href="#linting-and-type-checking" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>ruff<span class="w"> </span>check
+ruff<span class="w"> </span>format<span class="w"> </span>--check
+mypy<span class="w"> </span>.
+</pre></div>
+</div>
+<p>geeneus is fully type annotated (it ships a <code class="docutils literal notranslate"><span class="pre">py.typed</span></code> marker) and <code class="docutils literal notranslate"><span class="pre">mypy</span></code> runs in strict mode.</p>
+</section>
+<section id="building-the-docs">
+<h2>Building the docs<a class="headerlink" href="#building-the-docs" title="Link to this heading"></a></h2>
+<p>From the <code class="docutils literal notranslate"><span class="pre">docs</span></code> directory:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>make<span class="w"> </span>html<span class="w">       </span><span class="c1"># builds into docs/_build/html</span>
+make<span class="w"> </span>doctest<span class="w">    </span><span class="c1"># runs every example in these docs</span>
+</pre></div>
+</div>
+<p>Warnings are treated as errors, so a broken cross-reference fails the build.</p>
+<p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">doctest</span></code> runs the examples against the live servers, so it needs a network connection and takes a minute or so. The examples are written with a placeholder email address. When they run it’s replaced with <code class="docutils literal notranslate"><span class="pre">GEENEUS_TEST_EMAIL</span></code> (or no address at all, if that isn’t set), so nothing made up ever gets sent to NCBI. Like the live tests, an example can start failing if a record changes upstream - when that happens, check the new value and update the example.</p>
+<p>Every push to master rebuilds the docs and publishes them to the homepage, <a class="reference external" href="https://alexholehouse.github.io/geeneus/">https://alexholehouse.github.io/geeneus/</a> (that’s <code class="docutils literal notranslate"><span class="pre">.github/workflows/docs.yml</span></code>, which commits the built site to the <code class="docutils literal notranslate"><span class="pre">gh-pages</span></code> branch). They’re also set up to build on <a class="reference external" href="https://readthedocs.org/">Read the Docs</a> from <code class="docutils literal notranslate"><span class="pre">.readthedocs.yaml</span></code> in the repository root, if that’s ever switched on.</p>
+</section>
+<section id="releasing">
+<h2>Releasing<a class="headerlink" href="#releasing" title="Link to this heading"></a></h2>
+<ol class="arabic">
+<li><p>Bump the version in <code class="docutils literal notranslate"><span class="pre">geeneus/_version.py</span></code> (that’s the only place it lives).</p></li>
+<li><p>Add an entry to <code class="docutils literal notranslate"><span class="pre">CHANGES.txt</span></code>.</p></li>
+<li><p>Run the checks above, plus <code class="docutils literal notranslate"><span class="pre">pytest</span> <span class="pre">-m</span> <span class="pre">network</span></code> and <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">doctest</span></code>.</p></li>
+<li><p>Build and upload:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span>build<span class="w"> </span>twine
+python<span class="w"> </span>-m<span class="w"> </span>build
+twine<span class="w"> </span>upload<span class="w"> </span>dist/*
+</pre></div>
+</div>
+</li>
+</ol>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="upgrading.html" class="btn btn-neutral float-left" title="Upgrading from 0.1.x" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="changelog.html" class="btn btn-neutral float-right" title="Changelog" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

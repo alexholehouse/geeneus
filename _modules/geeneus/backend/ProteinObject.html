@@ -1,0 +1,1368 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>geeneus.backend.ProteinObject &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">geeneus.backend.ProteinObject</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for geeneus.backend.ProteinObject</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Provides an object-based API for a protein (private)</span>
+<span class="c1"># Part of the geeneus package</span>
+<span class="c1">#</span>
+<span class="c1"># Copyright 2012-2026 by Alex Holehouse, with significant contributions</span>
+<span class="c1"># from Matt Matlock - see LICENSE for more info</span>
+<span class="c1"># Contact at alex.holehouse@wustl.edu</span>
+
+<span class="sd">"""The ProteinObject record and the parsing of NCBI (GenPept) XML into one.</span>
+
+<span class="sd">A ProteinObject holds everything geeneus knows about one accession. It's</span>
+<span class="sd">built either from NCBI XML (``ProteinObject(accession, records)``, the same</span>
+<span class="sd">constructor geeneus has always had) or from already-extracted values</span>
+<span class="sd">(``ProteinObject.from_fields``, used for UniProt records).</span>
+
+<span class="sd">Every record is in one of three states:</span>
+
+<span class="sd">* ``exists()`` True - a real protein record; the getters return its data.</span>
+<span class="sd">* ``exists()`` and ``error()`` both False - the server answered but had no</span>
+<span class="sd">  usable protein record (e.g. the accession is unknown, or it's an mRNA).</span>
+<span class="sd">* ``error()`` True - we couldn't get or understand a record (network</span>
+<span class="sd">  failure, malformed XML, invalid accession). Every getter returns None.</span>
+
+<span class="sd">The NCBI parsing helpers are plain functions so they can be tested on saved</span>
+<span class="sd">XML without any networking.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Collection</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Final</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.Accessions</span><span class="w"> </span><span class="kn">import</span> <span class="n">SWISSPROT_LOCUS_LABEL</span><span class="p">,</span> <span class="n">UNKNOWN_CODE</span><span class="p">,</span> <span class="n">ID_type</span><span class="p">,</span> <span class="n">strip_version</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.Isoforms</span><span class="w"> </span><span class="kn">import</span> <span class="n">IsoformDescription</span><span class="p">,</span> <span class="n">SpliceEvent</span><span class="p">,</span> <span class="n">build_isoforms</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="c1"># NCBI and UniProt both use this database label in records' source field</span>
+<span class="n">NCBI_DATABASE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"NCBI"</span>
+<span class="n">UNIPROT_DATABASE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"UniProt"</span>
+
+<span class="c1"># Region names NCBI uses for UniProt-derived variant and splice annotations</span>
+<span class="n">NCBI_VARIANT_REGION</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"Variant"</span>
+<span class="n">NCBI_SPLICE_REGION</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"Splicing variant"</span>
+
+<span class="c1"># NCBI marks Pfam-derived (CDD) domains with a "pfamNNNNN" reference in the note</span>
+<span class="n">NCBI_PFAM_MARKER</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"pfam"</span>
+
+<span class="c1"># Splice/variant notes look like "ABC -&gt; DEF (in isoform 2). /evidence=..."</span>
+<span class="c1"># or "Missing (in isoform 2). /id=VSP_000001."</span>
+<span class="n">SPLICE_EVENT_ID_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"/id=(VSP_\d+)"</span><span class="p">)</span>
+<span class="n">VARIANT_NOTE_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^\s*(?:(?P&lt;missing&gt;Missing)"</span>
+    <span class="sa">r</span><span class="s2">"|(?P&lt;original&gt;[A-Z]+(?: [A-Z]+)*)\s*-?&gt;\s*(?P&lt;mutant&gt;[A-Z]+(?: [A-Z]+)*))"</span>
+    <span class="sa">r</span><span class="s2">"(?P&lt;notes&gt;.*)$"</span><span class="p">,</span>
+    <span class="n">re</span><span class="o">.</span><span class="n">DOTALL</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">GENE_ID_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"GeneID:(\d+)"</span><span class="p">)</span>
+
+<span class="c1"># [ALTERNATIVE PRODUCTS] comment parsing</span>
+<span class="n">ALTERNATIVE_PRODUCTS_HEADER</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"[ALTERNATIVE PRODUCTS]"</span>
+<span class="n">ISOFORM_BLOCK_SEPARATOR</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"(?:^|;\s*)Name="</span><span class="p">)</span>
+<span class="n">ISOFORM_ID_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"IsoId=([^;]+)"</span><span class="p">)</span>
+<span class="n">ISOFORM_SEQUENCE_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"Sequence=([^;]+)"</span><span class="p">)</span>
+<span class="n">VSP_ID_PATTERN</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">compile</span><span class="p">(</span><span class="sa">r</span><span class="s2">"VSP_\d+"</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="BadXMLException">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.BadXMLException">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">BadXMLException</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Raised when XML is well formed but is missing data we rely on."""</span></div>
+
+
+
+<div class="viewcode-block" id="ProteinObjectException">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObjectException">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ProteinObjectException</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Raised when a protein annotation can't be interpreted."""</span></div>
+
+
+
+<div class="viewcode-block" id="classify_mutation">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.classify_mutation">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">classify_mutation</span><span class="p">(</span><span class="n">original</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">mutant</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Name the type of a sequence change.</span>
+
+<span class="sd">    The vocabulary is the one documented in CHANGES.txt (v0.1.6) and is</span>
+<span class="sd">    shared by NCBI- and UniProt-derived records.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    original : str</span>
+<span class="sd">        Original residues.</span>
+<span class="sd">    mutant : str</span>
+<span class="sd">        Replacement residues, or ``"-"`` for a deletion.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        One of "Deletion", "Insertion", "Insertion &amp; substitution",</span>
+<span class="sd">        "Deletion &amp; substitution", "Substitution (single)",</span>
+<span class="sd">        "Substitution (double)" or "Substitution (N)".</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">mutant</span> <span class="o">==</span> <span class="s2">"-"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"Deletion"</span>
+
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">mutant</span><span class="p">)</span> <span class="o">&gt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">original</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">original</span> <span class="ow">in</span> <span class="n">mutant</span><span class="p">:</span>
+            <span class="k">return</span> <span class="s2">"Insertion"</span>
+        <span class="k">return</span> <span class="s2">"Insertion &amp; substitution"</span>
+
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">mutant</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">original</span><span class="p">):</span>
+        <span class="k">return</span> <span class="s2">"Deletion &amp; substitution"</span>
+
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">mutant</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"Substitution (single)"</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">mutant</span><span class="p">)</span> <span class="o">==</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"Substitution (double)"</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"Substitution (</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">mutant</span><span class="p">)</span><span class="si">}</span><span class="s2">)"</span></div>
+
+
+
+<div class="viewcode-block" id="build_deletion">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.build_deletion">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_deletion</span><span class="p">(</span><span class="n">location</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">end</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">notes</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Build a variant dictionary for a deletion ("Missing") variant.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    location : int</span>
+<span class="sd">        1-based position of the first deleted residue.</span>
+<span class="sd">    end : int</span>
+<span class="sd">        1-based position of the last deleted residue.</span>
+<span class="sd">    sequence : str</span>
+<span class="sd">        The protein sequence the positions refer to.</span>
+<span class="sd">    notes : str</span>
+<span class="sd">        Free-text annotation notes.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        Variant dictionary with location/original/mutant/variant/type/notes.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"location"</span><span class="p">:</span> <span class="n">location</span><span class="p">,</span>
+        <span class="s2">"original"</span><span class="p">:</span> <span class="n">sequence</span><span class="p">[</span><span class="n">location</span> <span class="o">-</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">end</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">(),</span>
+        <span class="s2">"mutant"</span><span class="p">:</span> <span class="s2">"-"</span><span class="p">,</span>
+        <span class="s2">"variant"</span><span class="p">:</span> <span class="s2">""</span><span class="p">,</span>
+        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"Deletion"</span><span class="p">,</span>
+        <span class="s2">"notes"</span><span class="p">:</span> <span class="n">notes</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="build_substitution">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.build_substitution">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_substitution</span><span class="p">(</span><span class="n">location</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">original</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">mutant</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">notes</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Build a variant dictionary for a substitution/insertion variant.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    location : int</span>
+<span class="sd">        1-based position of the first changed residue.</span>
+<span class="sd">    original : str</span>
+<span class="sd">        Original residues (spaces are removed).</span>
+<span class="sd">    mutant : str</span>
+<span class="sd">        Replacement residues (spaces are removed).</span>
+<span class="sd">    notes : str</span>
+<span class="sd">        Free-text annotation notes.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict</span>
+<span class="sd">        Variant dictionary with location/original/mutant/variant/type/notes.</span>
+<span class="sd">    """</span>
+    <span class="n">original</span> <span class="o">=</span> <span class="n">original</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">mutant</span> <span class="o">=</span> <span class="n">mutant</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">"location"</span><span class="p">:</span> <span class="n">location</span><span class="p">,</span>
+        <span class="s2">"original"</span><span class="p">:</span> <span class="n">original</span><span class="p">,</span>
+        <span class="s2">"mutant"</span><span class="p">:</span> <span class="n">mutant</span><span class="p">,</span>
+        <span class="s2">"variant"</span><span class="p">:</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">original</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">mutant</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+        <span class="s2">"type"</span><span class="p">:</span> <span class="n">classify_mutation</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="n">mutant</span><span class="p">),</span>
+        <span class="s2">"notes"</span><span class="p">:</span> <span class="n">notes</span><span class="p">,</span>
+    <span class="p">}</span></div>
+
+
+
+<div class="viewcode-block" id="ProteinObject">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ProteinObject</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Everything geeneus knows about one protein accession.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    accession : str or int</span>
+<span class="sd">        The accession this record was requested under (the datastore key).</span>
+<span class="sd">    proteinxml : sequence of dict-like, or int</span>
+<span class="sd">        The parsed NCBI records (``Bio.Entrez.read`` output) for this</span>
+<span class="sd">        accession. ``-1`` builds an error record, and an empty list builds a</span>
+<span class="sd">        "doesn't exist" record.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    BadXMLException</span>
+<span class="sd">        If the XML is missing a field every protein record should have.</span>
+<span class="sd">    """</span>
+
+    <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span>
+    <span class="n">raw_XML</span><span class="p">:</span> <span class="n">Any</span>
+    <span class="n">database</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">version</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">sequence_length</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">sequence_create_date</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">geneID</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">gene_name</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">other_accessions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">species</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">taxonomy</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">host</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">domains</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">isoforms</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">protein_variants</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span>
+    <span class="n">domains_pending</span><span class="p">:</span> <span class="nb">bool</span>
+    <span class="n">pfam_short_names</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+    <span class="n">uniprot_accession</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">proteinxml</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_set_empty</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">proteinxml</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="c1"># -1 is the historical "something went wrong" sentinel</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_error</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">return</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">ncbi_xml_is_protein_record</span><span class="p">(</span><span class="n">proteinxml</span><span class="p">):</span>
+            <span class="c1"># keep the XML when we have it: it's useful to see why a record</span>
+            <span class="c1"># was rejected (e.g. an accession that's actually an mRNA)</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">proteinxml</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">raw_XML</span> <span class="o">=</span> <span class="n">proteinxml</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="k">return</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_populate_from_ncbi</span><span class="p">(</span><span class="n">proteinxml</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_set_empty</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Set every attribute to its 'no data' value.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        accession : str or int</span>
+<span class="sd">            Accession the record belongs to.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">accession</span> <span class="o">=</span> <span class="n">accession</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_exists</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_error</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">raw_XML</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">database</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">version</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">sequence_create_date</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">geneID</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gene_name</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">other_accessions</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">species</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">taxonomy</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">host</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">domains</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">isoforms</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">protein_variants</span> <span class="o">=</span> <span class="kc">None</span>
+
+        <span class="c1"># UniProt records don't carry domain coordinates, so those are</span>
+        <span class="c1"># fetched from InterPro the first time they're asked for</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">domains_pending</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pfam_short_names</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="c1"># primary UniProt accession of UniProt-derived records (the datastore</span>
+        <span class="c1"># key may be a secondary accession), used for InterPro lookups</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">uniprot_accession</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_populate_from_ncbi</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fill in every attribute from one NCBI GBSeq record.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        record : dict-like</span>
+<span class="sd">            One parsed GBSeq record.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        BadXMLException</span>
+<span class="sd">            If a required field is missing.</span>
+<span class="sd">        """</span>
+        <span class="n">accession</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">accession</span><span class="p">)</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">feature_table</span> <span class="o">=</span> <span class="n">record</span><span class="p">[</span><span class="s2">"GBSeq_feature-table"</span><span class="p">]</span>
+            <span class="n">sequence</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"GBSeq_sequence"</span><span class="p">])</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+
+            <span class="bp">self</span><span class="o">.</span><span class="n">raw_XML</span> <span class="o">=</span> <span class="n">record</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">database</span> <span class="o">=</span> <span class="n">NCBI_DATABASE</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">extract_protein_name</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"GBSeq_definition"</span><span class="p">]))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">version</span> <span class="o">=</span> <span class="n">extract_version</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span> <span class="o">=</span> <span class="n">sequence</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sequence_create_date</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"GBSeq_create-date"</span><span class="p">])</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">geneID</span> <span class="o">=</span> <span class="n">extract_gene_id</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBSeq_source-db"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span> <span class="n">feature_table</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">gene_name</span> <span class="o">=</span> <span class="n">extract_gene_name</span><span class="p">(</span><span class="n">feature_table</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">other_accessions</span> <span class="o">=</span> <span class="n">extract_other_accessions</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">accession</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">species</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"GBSeq_organism"</span><span class="p">])</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">taxonomy</span> <span class="o">=</span> <span class="n">extract_taxonomy</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"GBSeq_taxonomy"</span><span class="p">]))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">host</span> <span class="o">=</span> <span class="n">extract_host</span><span class="p">(</span><span class="n">feature_table</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">domains</span> <span class="o">=</span> <span class="n">extract_domain_list</span><span class="p">(</span><span class="n">feature_table</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">isoforms</span> <span class="o">=</span> <span class="n">extract_isoforms</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">accession</span><span class="p">,</span> <span class="n">sequence</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">protein_variants</span> <span class="o">=</span> <span class="n">extract_variant_features</span><span class="p">(</span><span class="n">feature_table</span><span class="p">,</span> <span class="n">accession</span><span class="p">,</span> <span class="n">sequence</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">KeyError</span> <span class="k">as</span> <span class="n">missing_field</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">"Skipping NCBI record for </span><span class="si">%s</span><span class="s2">: its XML has no </span><span class="si">%s</span><span class="s2"> entry. The record may be out of date or removed, "</span>
+                <span class="s2">"so it's worth checking it by hand."</span><span class="p">,</span>
+                <span class="n">accession</span><span class="p">,</span>
+                <span class="n">missing_field</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="k">raise</span> <span class="n">BadXMLException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"NCBI record for </span><span class="si">{</span><span class="n">accession</span><span class="si">}</span><span class="s2"> is missing </span><span class="si">{</span><span class="n">missing_field</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">missing_field</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_exists</span> <span class="o">=</span> <span class="kc">True</span>
+
+<div class="viewcode-block" id="ProteinObject.from_fields">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.from_fields">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_fields</span><span class="p">(</span>
+        <span class="bp">cls</span><span class="p">,</span>
+        <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">database</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">raw_xml</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span>
+        <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">version</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">creation_date</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">gene_id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">gene_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">other_accessions</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]],</span>
+        <span class="n">species</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">taxonomy</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">host</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">domains</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">isoforms</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]],</span>
+        <span class="n">variants</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span>
+        <span class="n">pfam_short_names</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">uniprot_accession</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ProteinObject"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Build an existing record from values that have already been extracted.</span>
+
+<span class="sd">        Used for UniProt records. Passing ``domains=None`` marks the domains as</span>
+<span class="sd">        not yet fetched, so they're loaded on demand.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        accession : str</span>
+<span class="sd">            Datastore key for the record.</span>
+<span class="sd">        database : str</span>
+<span class="sd">            Source database label (e.g. ``"UniProt"``).</span>
+<span class="sd">        raw_xml : Any</span>
+<span class="sd">            The raw record, kept for ``get_raw_xml()``.</span>
+<span class="sd">        name, version, sequence, creation_date, gene_id, gene_name : str</span>
+<span class="sd">            Record fields (sequence in lower case).</span>
+<span class="sd">        other_accessions : list of (str, str)</span>
+<span class="sd">            ``(type, accession)`` pairs.</span>
+<span class="sd">        species : str or None</span>
+<span class="sd">            Scientific name of the source organism.</span>
+<span class="sd">        taxonomy : list of str</span>
+<span class="sd">            Lower-case lineage, root first.</span>
+<span class="sd">        host : str</span>
+<span class="sd">            Viral host or ``"N/A"``.</span>
+<span class="sd">        domains : list of dict or None</span>
+<span class="sd">            Pfam domains, or None if they haven't been fetched yet.</span>
+<span class="sd">        isoforms : dict of str to list of str</span>
+<span class="sd">            Isoforms keyed by isoform ID, each as ``[name, sequence]``.</span>
+<span class="sd">        variants : list of dict</span>
+<span class="sd">            Variant dictionaries.</span>
+<span class="sd">        pfam_short_names : dict of str to str, optional</span>
+<span class="sd">            Pfam accession -&gt; short name, used to label lazily fetched domains.</span>
+<span class="sd">        uniprot_accession : str, optional</span>
+<span class="sd">            The entry's primary UniProt accession, if it came from UniProt.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        ProteinObject</span>
+<span class="sd">            A record with ``exists()`` True.</span>
+<span class="sd">        """</span>
+        <span class="n">protein</span> <span class="o">=</span> <span class="bp">cls</span><span class="p">(</span><span class="n">accession</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">_exists</span> <span class="o">=</span> <span class="kc">True</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">database</span> <span class="o">=</span> <span class="n">database</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">raw_XML</span> <span class="o">=</span> <span class="n">raw_xml</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">name</span> <span class="o">=</span> <span class="n">name</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">version</span> <span class="o">=</span> <span class="n">version</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">sequence</span> <span class="o">=</span> <span class="n">sequence</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">sequence_length</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">sequence_create_date</span> <span class="o">=</span> <span class="n">creation_date</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">geneID</span> <span class="o">=</span> <span class="n">gene_id</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">gene_name</span> <span class="o">=</span> <span class="n">gene_name</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">other_accessions</span> <span class="o">=</span> <span class="n">other_accessions</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">species</span> <span class="o">=</span> <span class="n">species</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">taxonomy</span> <span class="o">=</span> <span class="n">taxonomy</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">host</span> <span class="o">=</span> <span class="n">host</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">domains</span> <span class="o">=</span> <span class="n">domains</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">domains_pending</span> <span class="o">=</span> <span class="n">domains</span> <span class="ow">is</span> <span class="kc">None</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">isoforms</span> <span class="o">=</span> <span class="n">isoforms</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">protein_variants</span> <span class="o">=</span> <span class="n">variants</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">pfam_short_names</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">(</span><span class="n">pfam_short_names</span> <span class="ow">or</span> <span class="p">{})</span>
+        <span class="n">protein</span><span class="o">.</span><span class="n">uniprot_accession</span> <span class="o">=</span> <span class="n">uniprot_accession</span>
+        <span class="k">return</span> <span class="n">protein</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.error_record">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.error_record">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">error_record</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ProteinObject"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Build a record for an accession we couldn't retrieve or understand.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        accession : str or int</span>
+<span class="sd">            Accession the record belongs to.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        ProteinObject</span>
+<span class="sd">            A record with ``error()`` True and every field None.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">accession</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.missing_record">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.missing_record">[docs]</a>
+    <span class="nd">@classmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">missing_record</span><span class="p">(</span><span class="bp">cls</span><span class="p">,</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"ProteinObject"</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Build a record for an accession the database says it doesn't hold.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        accession : str</span>
+<span class="sd">            Accession the record belongs to.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        ProteinObject</span>
+<span class="sd">            A record with ``exists()`` and ``error()`` both False.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">cls</span><span class="p">(</span><span class="n">accession</span><span class="p">,</span> <span class="p">[])</span></div>
+
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Getters (kept so code written against geeneus &lt;= 0.1.9 still works)</span>
+
+<div class="viewcode-block" id="ProteinObject.exists">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.exists">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">exists</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return True if this is a real protein record."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_exists</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.error">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.error">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">error</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return True if the record couldn't be retrieved or understood."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_error</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_raw_xml">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_raw_xml">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_raw_xml</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the raw record (NCBI parsed XML or a UniProt XML string)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">raw_XML</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_protein_name">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_protein_name">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_protein_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the protein name."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">name</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.source">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.source">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">source</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the database the record came from ("NCBI" or "UniProt")."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">database</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_version">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_version">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_version</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's sequence version ("1" if unversioned)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">version</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_protein_sequence">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_protein_sequence">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_protein_sequence</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the lower-case amino acid sequence."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_creation_date">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_creation_date">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_creation_date</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's creation date, as the source database writes it."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_create_date</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_protein_sequence_length">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_protein_sequence_length">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_protein_sequence_length</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the sequence length in residues."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">sequence_length</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_other_accessions">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_other_accessions">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_other_accessions</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return ``(type, accession)`` pairs for other IDs of this protein."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">other_accessions</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_geneID">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_geneID">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_geneID</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the NCBI GeneID ("" if there isn't one)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">geneID</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_gene_name">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_gene_name">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_gene_name</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the gene name ("" if there isn't one)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">gene_name</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_species">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_species">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_species</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the scientific name of the source organism."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">species</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_taxonomy">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_taxonomy">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_taxonomy</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the lower-case taxonomic lineage, root first."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">taxonomy</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_host">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_host">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_host</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the viral host, or "N/A" for non-viral proteins."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">host</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_domains">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_domains">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_domains</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the Pfam domains (None if not yet fetched for UniProt records)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">domains</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_isoforms">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_isoforms">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_isoforms</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return isoforms as ``{isoform ID: [name, sequence]}``."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">isoforms</span></div>
+
+
+<div class="viewcode-block" id="ProteinObject.get_variants">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ProteinObject.get_variants">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_variants</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the list of variant dictionaries."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">protein_variants</span></div>
+</div>
+
+
+
+<span class="c1"># ==========================================================================</span>
+<span class="c1"># NCBI (GenPept) XML parsing helpers</span>
+
+
+<div class="viewcode-block" id="ncbi_xml_is_protein_record">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ncbi_xml_is_protein_record">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">ncbi_xml_is_protein_record</span><span class="p">(</span><span class="n">proteinxml</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Check that parsed NCBI XML is exactly one protein record.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    proteinxml : sequence of dict-like</span>
+<span class="sd">        Parsed GBSeq records for a single accession.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    bool</span>
+<span class="sd">        True if there's exactly one record and it's an amino acid sequence.</span>
+<span class="sd">        (Despite asking for db="protein", GI lookups can return other</span>
+<span class="sd">        molecule types.)</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">proteinxml</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"NCBI returned </span><span class="si">%d</span><span class="s2"> records for a single accession; ignoring them"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">proteinxml</span><span class="p">))</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">proteinxml</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">False</span>
+
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="n">proteinxml</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"GBSeq_moltype"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"AA"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">False</span></div>
+
+
+
+<div class="viewcode-block" id="feature_qualifiers">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.feature_qualifiers">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">feature_qualifiers</span><span class="p">(</span><span class="n">feature</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Return a feature's qualifier list, or an empty list if it has none.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature : dict-like</span>
+<span class="sd">        One GBFeature.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of dict-like</span>
+<span class="sd">        The GBFeature_quals entries.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="n">feature</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBFeature_quals"</span><span class="p">,</span> <span class="p">[]))</span></div>
+
+
+
+<div class="viewcode-block" id="get_qualifier">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.get_qualifier">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">get_qualifier</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="n">Collection</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">qualifiers</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the value of the first qualifier whose name is in ``names``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    names : collection of str</span>
+<span class="sd">        Acceptable qualifier names. Always pass a collection (e.g. a tuple):</span>
+<span class="sd">        a bare string would be matched as a substring.</span>
+<span class="sd">    qualifiers : iterable of dict-like</span>
+<span class="sd">        GBQualifier entries.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str or None</span>
+<span class="sd">        The qualifier value, or None if no qualifier matches.</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">qualifier</span> <span class="ow">in</span> <span class="n">qualifiers</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">qualifier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBQualifier_name"</span><span class="p">)</span> <span class="ow">in</span> <span class="n">names</span> <span class="ow">and</span> <span class="s2">"GBQualifier_value"</span> <span class="ow">in</span> <span class="n">qualifier</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">qualifier</span><span class="p">[</span><span class="s2">"GBQualifier_value"</span><span class="p">])</span>
+    <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="feature_span">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.feature_span">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">feature_span</span><span class="p">(</span><span class="n">feature</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return the 1-based, inclusive (start, end) of a feature's first interval.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature : dict-like</span>
+<span class="sd">        One GBFeature.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    tuple of (int, int)</span>
+<span class="sd">        Start and end positions. Single-residue features have start == end.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    KeyError</span>
+<span class="sd">        If the feature has no usable interval.</span>
+<span class="sd">    """</span>
+    <span class="n">interval</span> <span class="o">=</span> <span class="n">feature</span><span class="p">[</span><span class="s2">"GBFeature_intervals"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">if</span> <span class="s2">"GBInterval_point"</span> <span class="ow">in</span> <span class="n">interval</span><span class="p">:</span>
+        <span class="n">point</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">interval</span><span class="p">[</span><span class="s2">"GBInterval_point"</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">point</span><span class="p">,</span> <span class="n">point</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">interval</span><span class="p">[</span><span class="s2">"GBInterval_from"</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">interval</span><span class="p">[</span><span class="s2">"GBInterval_to"</span><span class="p">])</span></div>
+
+
+
+<div class="viewcode-block" id="try_feature_span">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.try_feature_span">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">try_feature_span</span><span class="p">(</span><span class="n">feature</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Like ``feature_span`` but returns None when there's no usable interval.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature : dict-like</span>
+<span class="sd">        One GBFeature.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    tuple of (int, int) or None</span>
+<span class="sd">        1-based, inclusive (start, end), or None.</span>
+<span class="sd">    """</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">feature_span</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+    <span class="k">except</span> <span class="p">(</span><span class="ne">KeyError</span><span class="p">,</span> <span class="ne">IndexError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="extract_protein_name">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_protein_name">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_protein_name</span><span class="p">(</span><span class="n">definition</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Pull the protein name out of a GBSeq definition line.</span>
+
+<span class="sd">    UniProt-derived definitions look like ``"RecName: Full=Huntingtin;</span>
+<span class="sd">    AltName: ..."``; everything after the first ``=`` is returned, which is</span>
+<span class="sd">    what geeneus has always done. Other definitions are returned unchanged.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    definition : str</span>
+<span class="sd">        The GBSeq_definition value.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The protein name.</span>
+<span class="sd">    """</span>
+    <span class="n">equals_position</span> <span class="o">=</span> <span class="n">definition</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"="</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">equals_position</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">definition</span><span class="p">[</span><span class="n">equals_position</span> <span class="o">+</span> <span class="mi">1</span> <span class="p">:]</span>
+    <span class="k">return</span> <span class="n">definition</span></div>
+
+
+
+<div class="viewcode-block" id="extract_version">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_version">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_version</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the sequence version of an NCBI record.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    record : dict-like</span>
+<span class="sd">        One GBSeq record.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The version number. Older records without a version are taken to be</span>
+<span class="sd">        version "1".</span>
+<span class="sd">    """</span>
+    <span class="n">versioned_accession</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBSeq_accession-version"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">versioned_accession</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="ow">and</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+        <span class="k">return</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="s2">"1"</span></div>
+
+
+
+<div class="viewcode-block" id="extract_gene_id">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_gene_id">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_gene_id</span><span class="p">(</span><span class="n">source_db</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">feature_table</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Find the NCBI GeneID for a protein.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    source_db : str</span>
+<span class="sd">        The GBSeq_source-db value (searched first, as in earlier versions).</span>
+<span class="sd">    feature_table : sequence of dict-like</span>
+<span class="sd">        The GBSeq feature table, whose ``db_xref`` qualifiers are searched.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The GeneID, or an empty string if the protein has none.</span>
+<span class="sd">    """</span>
+    <span class="n">match</span> <span class="o">=</span> <span class="n">GENE_ID_PATTERN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">source_db</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">feature_table</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">qualifier</span> <span class="ow">in</span> <span class="n">feature_qualifiers</span><span class="p">(</span><span class="n">feature</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">qualifier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBQualifier_name"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"db_xref"</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">match</span> <span class="o">=</span> <span class="n">GENE_ID_PATTERN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">qualifier</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBQualifier_value"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)))</span>
+            <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">""</span></div>
+
+
+
+<div class="viewcode-block" id="extract_gene_name">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_gene_name">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_gene_name</span><span class="p">(</span><span class="n">feature_table</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Find the gene name for a protein.</span>
+
+<span class="sd">    An explicit ``gene`` feature wins; otherwise the ``gene`` qualifier of the</span>
+<span class="sd">    last CDS feature is used.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature_table : sequence of dict-like</span>
+<span class="sd">        The GBSeq feature table.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The gene name, or an empty string if none is given.</span>
+<span class="sd">    """</span>
+    <span class="n">gene_name</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">feature_table</span><span class="p">:</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="n">feature</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBFeature_key"</span><span class="p">)</span>
+        <span class="n">qualifiers</span> <span class="o">=</span> <span class="n">feature_qualifiers</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"gene"</span><span class="p">:</span>
+            <span class="n">explicit_name</span> <span class="o">=</span> <span class="n">get_qualifier</span><span class="p">((</span><span class="s2">"Gene"</span><span class="p">,</span> <span class="s2">"gene"</span><span class="p">),</span> <span class="n">qualifiers</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">explicit_name</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">explicit_name</span>
+
+        <span class="k">if</span> <span class="n">key</span> <span class="o">==</span> <span class="s2">"CDS"</span><span class="p">:</span>
+            <span class="n">gene_name</span> <span class="o">=</span> <span class="n">get_qualifier</span><span class="p">((</span><span class="s2">"gene"</span><span class="p">,),</span> <span class="n">qualifiers</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">gene_name</span> <span class="ow">or</span> <span class="s2">""</span></div>
+
+
+
+<div class="viewcode-block" id="extract_domain_list">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_domain_list">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_domain_list</span><span class="p">(</span><span class="n">feature_table</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Build the list of Pfam domains annotated in an NCBI record.</span>
+
+<span class="sd">    NCBI annotates conserved domains as ``Region`` features; the Pfam-derived</span>
+<span class="sd">    ones carry a ``pfamNNNNN`` reference in their note.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature_table : sequence of dict-like</span>
+<span class="sd">        The GBSeq feature table.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of dict</span>
+<span class="sd">        One dictionary per domain with keys type, label, accession, start and</span>
+<span class="sd">        stop (1-based, inclusive), sorted by position to match UniProt-derived</span>
+<span class="sd">        records.</span>
+<span class="sd">    """</span>
+    <span class="n">domains</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">feature_table</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">feature</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBFeature_key"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"Region"</span><span class="p">:</span>
+            <span class="k">continue</span>
+
+        <span class="n">qualifiers</span> <span class="o">=</span> <span class="n">feature_qualifiers</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+        <span class="n">note</span> <span class="o">=</span> <span class="n">get_qualifier</span><span class="p">((</span><span class="s2">"note"</span><span class="p">,),</span> <span class="n">qualifiers</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">note</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">NCBI_PFAM_MARKER</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">note</span><span class="p">:</span>
+            <span class="k">continue</span>
+
+        <span class="n">span</span> <span class="o">=</span> <span class="n">try_feature_span</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">span</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Skipping a Pfam region with no usable location: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">note</span><span class="p">)</span>
+            <span class="k">continue</span>
+        <span class="n">start</span><span class="p">,</span> <span class="n">stop</span> <span class="o">=</span> <span class="n">span</span>
+        <span class="n">interval_accession</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">feature</span><span class="p">[</span><span class="s2">"GBFeature_intervals"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBInterval_accession"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+
+        <span class="n">domains</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">{</span>
+                <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"pfam"</span><span class="p">,</span>
+                <span class="s2">"label"</span><span class="p">:</span> <span class="n">get_qualifier</span><span class="p">((</span><span class="s2">"region_name"</span><span class="p">,),</span> <span class="n">qualifiers</span><span class="p">),</span>
+                <span class="s2">"accession"</span><span class="p">:</span> <span class="n">interval_accession</span><span class="p">,</span>
+                <span class="s2">"start"</span><span class="p">:</span> <span class="n">start</span><span class="p">,</span>
+                <span class="s2">"stop"</span><span class="p">:</span> <span class="n">stop</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">domains</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">domain</span><span class="p">:</span> <span class="p">(</span><span class="n">domain</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">domain</span><span class="p">[</span><span class="s2">"stop"</span><span class="p">]))</span></div>
+
+
+
+<div class="viewcode-block" id="extract_host">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_host">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_host</span><span class="p">(</span><span class="n">feature_table</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the viral host recorded in a feature table.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature_table : sequence of dict-like</span>
+<span class="sd">        The GBSeq feature table.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The first ``host`` qualifier value, or ``"N/A"`` if there isn't one.</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">feature_table</span><span class="p">:</span>
+        <span class="n">host</span> <span class="o">=</span> <span class="n">get_qualifier</span><span class="p">((</span><span class="s2">"host"</span><span class="p">,),</span> <span class="n">feature_qualifiers</span><span class="p">(</span><span class="n">feature</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">host</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">host</span>
+    <span class="k">return</span> <span class="s2">"N/A"</span></div>
+
+
+
+<div class="viewcode-block" id="extract_taxonomy">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_taxonomy">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_taxonomy</span><span class="p">(</span><span class="n">taxonomy</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Split a GBSeq taxonomy string into a lower-case lineage list.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    taxonomy : str</span>
+<span class="sd">        Semicolon separated lineage, e.g. ``"Eukaryota; Metazoa; ..."``.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of str</span>
+<span class="sd">        Lineage, root first, in lower case.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">taxon</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">taxon</span> <span class="ow">in</span> <span class="n">taxonomy</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)</span> <span class="k">if</span> <span class="n">taxon</span><span class="o">.</span><span class="n">strip</span><span class="p">()]</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_accessions_in_seqid</span><span class="p">(</span><span class="n">seqid</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Pull typed accessions out of one NCBI seqid string.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    seqid : str</span>
+<span class="sd">        A seqid such as ``"sp|P42685.1|FRK_HUMAN"``, ``"ref|NP_002736.3|"``</span>
+<span class="sd">        or ``"gi|66932916"``, or a bare accession.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of (str, str)</span>
+<span class="sd">        ``(type, accession)`` pairs for every recognised accession.</span>
+<span class="sd">    """</span>
+    <span class="n">found</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">parts</span> <span class="o">=</span> <span class="n">seqid</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"|"</span><span class="p">)</span>
+    <span class="n">database_tag</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="s2">""</span>
+
+    <span class="k">if</span> <span class="n">database_tag</span> <span class="o">==</span> <span class="s2">"sp"</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="n">candidate</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">parts</span><span class="p">[</span><span class="mi">2</span><span class="p">]:</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">SWISSPROT_LOCUS_LABEL</span><span class="p">,</span> <span class="n">parts</span><span class="p">[</span><span class="mi">2</span><span class="p">]))</span>
+    <span class="k">elif</span> <span class="n">database_tag</span> <span class="o">==</span> <span class="s2">"gi"</span><span class="p">:</span>
+        <span class="n">candidate</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="n">candidate</span> <span class="o">=</span> <span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">parts</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">candidate</span> <span class="o">=</span> <span class="n">seqid</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># two-part IDs other than gi| (e.g. "bbm|326947") are internal NCBI</span>
+        <span class="c1"># identifiers, not protein accessions</span>
+        <span class="k">return</span> <span class="n">found</span>
+
+    <span class="n">type_code</span><span class="p">,</span> <span class="n">type_name</span> <span class="o">=</span> <span class="n">ID_type</span><span class="p">(</span><span class="n">candidate</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">type_code</span> <span class="o">!=</span> <span class="n">UNKNOWN_CODE</span><span class="p">:</span>
+        <span class="n">found</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">str</span><span class="p">(</span><span class="n">type_name</span><span class="p">),</span> <span class="n">candidate</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">found</span>
+
+
+<div class="viewcode-block" id="extract_other_accessions">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_other_accessions">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_other_accessions</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""List every recognised accession attached to an NCBI record.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    record : dict-like</span>
+<span class="sd">        One GBSeq record.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        The accession the record was requested under (included in the list).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of (str, str)</span>
+<span class="sd">        Sorted, de-duplicated ``(type, accession)`` pairs. Only types geeneus</span>
+<span class="sd">        recognises are included.</span>
+<span class="sd">    """</span>
+    <span class="n">seqids</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">seqid</span><span class="p">)</span> <span class="k">for</span> <span class="n">seqid</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBSeq_other-seqids"</span><span class="p">,</span> <span class="p">[]))</span>
+    <span class="n">seqids</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span>
+    <span class="n">seqids</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBSeq_primary-accession"</span><span class="p">,</span> <span class="n">accession</span><span class="p">)))</span>
+
+    <span class="n">typed_accessions</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">seqid</span> <span class="ow">in</span> <span class="n">seqids</span><span class="p">:</span>
+        <span class="n">typed_accessions</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">_accessions_in_seqid</span><span class="p">(</span><span class="n">seqid</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">typed_accessions</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="extract_variant_features">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_variant_features">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_variant_features</span><span class="p">(</span>
+    <span class="n">feature_table</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Build the variant list from an NCBI feature table.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature_table : sequence of dict-like</span>
+<span class="sd">        The GBSeq feature table.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession of the record, used in warning messages.</span>
+<span class="sd">    sequence : str</span>
+<span class="sd">        The protein sequence (used to fill in deleted residues).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of dict</span>
+<span class="sd">        One dictionary per variant with keys location (1-based), original,</span>
+<span class="sd">        mutant ("-" for deletions), variant, type and notes. Variants whose</span>
+<span class="sd">        notes can't be parsed are skipped with a warning.</span>
+<span class="sd">    """</span>
+    <span class="n">variants</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">skipped_notes</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">feature_table</span><span class="p">:</span>
+        <span class="n">qualifiers</span> <span class="o">=</span> <span class="n">feature_qualifiers</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">get_qualifier</span><span class="p">((</span><span class="s2">"region_name"</span><span class="p">,),</span> <span class="n">qualifiers</span><span class="p">)</span> <span class="o">!=</span> <span class="n">NCBI_VARIANT_REGION</span><span class="p">:</span>
+            <span class="k">continue</span>
+
+        <span class="n">note</span> <span class="o">=</span> <span class="n">get_qualifier</span><span class="p">((</span><span class="s2">"note"</span><span class="p">,),</span> <span class="n">qualifiers</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+        <span class="n">match</span> <span class="o">=</span> <span class="n">VARIANT_NOTE_PATTERN</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="n">note</span><span class="p">)</span>
+        <span class="n">span</span> <span class="o">=</span> <span class="n">try_feature_span</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">span</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">skipped_notes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">note</span><span class="p">)</span>
+            <span class="k">continue</span>
+
+        <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">span</span>
+        <span class="n">notes</span> <span class="o">=</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"notes"</span><span class="p">)</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"missing"</span><span class="p">):</span>
+            <span class="n">variants</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">build_deletion</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">notes</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">variants</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">build_substitution</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"original"</span><span class="p">),</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="s2">"mutant"</span><span class="p">),</span> <span class="n">notes</span><span class="p">))</span>
+
+    <span class="k">if</span> <span class="n">skipped_notes</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s2">"Skipped </span><span class="si">%d</span><span class="s2"> variant(s) of </span><span class="si">%s</span><span class="s2"> that couldn't be parsed: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">skipped_notes</span><span class="p">),</span> <span class="n">accession</span><span class="p">,</span> <span class="n">skipped_notes</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">variants</span></div>
+
+
+
+<div class="viewcode-block" id="parse_alternative_products">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.parse_alternative_products">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_alternative_products</span><span class="p">(</span><span class="n">comment</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">IsoformDescription</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Read the isoform list from a record's ``[ALTERNATIVE PRODUCTS]`` comment.</span>
+
+<span class="sd">    The comment section looks like ``Name=1; IsoId=P42685-1;</span>
+<span class="sd">    Sequence=Displayed; Name=2; IsoId=P42685-2; Sequence=VSP_056496,</span>
+<span class="sd">    VSP_056497.`` Only isoforms described by splice events are returned; the</span>
+<span class="sd">    displayed (canonical) isoform and isoforms described elsewhere are left</span>
+<span class="sd">    out.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    comment : str</span>
+<span class="sd">        The full GBSeq_comment value.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of IsoformDescription</span>
+<span class="sd">        One entry per described isoform, in the order listed.</span>
+<span class="sd">    """</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">comment</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">ALTERNATIVE_PRODUCTS_HEADER</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">[]</span>
+
+    <span class="c1"># the section runs until the next "[TOPIC]" heading</span>
+    <span class="n">end</span> <span class="o">=</span> <span class="n">comment</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"; ["</span><span class="p">,</span> <span class="n">start</span><span class="p">)</span>
+    <span class="n">section</span> <span class="o">=</span> <span class="n">comment</span><span class="p">[</span><span class="n">start</span> <span class="p">:</span> <span class="n">end</span> <span class="k">if</span> <span class="n">end</span> <span class="o">&gt;=</span> <span class="mi">0</span> <span class="k">else</span> <span class="nb">len</span><span class="p">(</span><span class="n">comment</span><span class="p">)]</span>
+
+    <span class="n">descriptions</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">block</span> <span class="ow">in</span> <span class="n">ISOFORM_BLOCK_SEPARATOR</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="n">section</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]:</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">block</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">";"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="n">isoform_id_match</span> <span class="o">=</span> <span class="n">ISOFORM_ID_PATTERN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">block</span><span class="p">)</span>
+        <span class="n">sequence_match</span> <span class="o">=</span> <span class="n">ISOFORM_SEQUENCE_PATTERN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">block</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">isoform_id_match</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">sequence_match</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">continue</span>
+
+        <span class="n">event_ids</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">VSP_ID_PATTERN</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="n">sequence_match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">event_ids</span><span class="p">:</span>
+            <span class="c1"># "Displayed", "External" or "Not described"</span>
+            <span class="k">continue</span>
+
+        <span class="n">isoform_id</span> <span class="o">=</span> <span class="n">isoform_id_match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">","</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+        <span class="n">descriptions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">IsoformDescription</span><span class="p">(</span><span class="n">isoform_id</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">event_ids</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">descriptions</span></div>
+
+
+
+<div class="viewcode-block" id="parse_splice_note">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.parse_splice_note">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_splice_note</span><span class="p">(</span><span class="n">note</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Interpret the change described by a splice-variant note.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    note : str</span>
+<span class="sd">        A note such as ``"KTLAL -&gt; RLRAS (in isoform 2). /id=VSP_000001."``</span>
+<span class="sd">        or ``"Missing (in isoform 2)."``. A bare ``&gt;`` instead of ``-&gt;`` is</span>
+<span class="sd">        accepted, because some older records use it.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    tuple of (str, str or None), or None</span>
+<span class="sd">        ``(replacement residues, original residues)``; for "Missing" events</span>
+<span class="sd">        the replacement is ``""`` and the original is None. None means the</span>
+<span class="sd">        note couldn't be interpreted.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="s2">" (in "</span> <span class="ow">in</span> <span class="n">note</span><span class="p">:</span>
+        <span class="n">change_text</span> <span class="o">=</span> <span class="n">note</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">" (in "</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">change_text</span> <span class="o">=</span> <span class="n">note</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">". /"</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+
+    <span class="n">compact</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">sub</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\s+"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">change_text</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">"."</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">compact</span> <span class="o">==</span> <span class="s2">"MISSING"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span><span class="p">,</span> <span class="kc">None</span>
+
+    <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"([A-Z]+)-?&gt;([A-Z]+)"</span><span class="p">,</span> <span class="n">compact</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span> <span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="extract_splice_events">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_splice_events">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_splice_events</span><span class="p">(</span><span class="n">feature_table</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]],</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SpliceEvent</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Collect the splice events annotated in an NCBI feature table.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature_table : sequence of dict-like</span>
+<span class="sd">        The GBSeq feature table.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession of the record, used in warning messages.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict of str to SpliceEvent</span>
+<span class="sd">        Events keyed by VSP ID. Events that can't be interpreted are left out</span>
+<span class="sd">        (with a warning), so any isoform needing them is skipped later.</span>
+<span class="sd">    """</span>
+    <span class="n">events</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">feature_table</span><span class="p">:</span>
+        <span class="n">qualifiers</span> <span class="o">=</span> <span class="n">feature_qualifiers</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">get_qualifier</span><span class="p">((</span><span class="s2">"region_name"</span><span class="p">,),</span> <span class="n">qualifiers</span><span class="p">)</span> <span class="o">!=</span> <span class="n">NCBI_SPLICE_REGION</span><span class="p">:</span>
+            <span class="k">continue</span>
+
+        <span class="n">note</span> <span class="o">=</span> <span class="n">get_qualifier</span><span class="p">((</span><span class="s2">"note"</span><span class="p">,),</span> <span class="n">qualifiers</span><span class="p">)</span> <span class="ow">or</span> <span class="s2">""</span>
+        <span class="n">event_id_match</span> <span class="o">=</span> <span class="n">SPLICE_EVENT_ID_PATTERN</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">note</span><span class="p">)</span>
+        <span class="n">change</span> <span class="o">=</span> <span class="n">parse_splice_note</span><span class="p">(</span><span class="n">note</span><span class="p">)</span>
+        <span class="n">span</span> <span class="o">=</span> <span class="n">try_feature_span</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">event_id_match</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">change</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">span</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Couldn't interpret splice variant note on </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">accession</span><span class="p">,</span> <span class="n">note</span><span class="p">)</span>
+            <span class="k">continue</span>
+
+        <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">span</span>
+        <span class="n">replacement</span><span class="p">,</span> <span class="n">original</span> <span class="o">=</span> <span class="n">change</span>
+        <span class="n">event_id</span> <span class="o">=</span> <span class="n">event_id_match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">events</span><span class="p">[</span><span class="n">event_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">SpliceEvent</span><span class="p">(</span><span class="n">event_id</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">replacement</span><span class="p">,</span> <span class="n">original</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">events</span></div>
+
+
+
+<div class="viewcode-block" id="extract_isoforms">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.extract_isoforms">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_isoforms</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Rebuild isoform sequences from an NCBI record's annotations.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    record : dict-like</span>
+<span class="sd">        One GBSeq record.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession of the record, used in warning messages.</span>
+<span class="sd">    sequence : str</span>
+<span class="sd">        The canonical sequence (lower case).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict of str to [str, str]</span>
+<span class="sd">        ``{isoform ID: [isoform name, sequence]}``. Empty if the record lists</span>
+<span class="sd">        no alternative isoforms.</span>
+<span class="sd">    """</span>
+    <span class="n">descriptions</span> <span class="o">=</span> <span class="n">parse_alternative_products</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBSeq_comment"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">descriptions</span><span class="p">:</span>
+        <span class="k">return</span> <span class="p">{}</span>
+
+    <span class="n">events</span> <span class="o">=</span> <span class="n">extract_splice_events</span><span class="p">(</span><span class="n">record</span><span class="p">[</span><span class="s2">"GBSeq_feature-table"</span><span class="p">],</span> <span class="n">accession</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">build_isoforms</span><span class="p">(</span><span class="n">sequence</span><span class="p">,</span> <span class="n">descriptions</span><span class="p">,</span> <span class="n">events</span><span class="p">,</span> <span class="n">accession</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="ncbi_record_identifiers">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ncbi_record_identifiers">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">ncbi_record_identifiers</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""List every ID an NCBI record could have been requested under.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    record : dict-like</span>
+<span class="sd">        One GBSeq record.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    set of str</span>
+<span class="sd">        Upper-case identifiers: the primary accession, versioned and</span>
+<span class="sd">        unversioned forms of every seqid, and its GI.</span>
+<span class="sd">    """</span>
+    <span class="n">identifiers</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="n">raw_identifiers</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBSeq_primary-accession"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBSeq_accession-version"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))]</span>
+
+    <span class="k">for</span> <span class="n">seqid</span> <span class="ow">in</span> <span class="n">record</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"GBSeq_other-seqids"</span><span class="p">,</span> <span class="p">[]):</span>
+        <span class="n">parts</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">seqid</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">"|"</span><span class="p">)</span>
+        <span class="c1"># "gi|123" -&gt; "123"; "sp|P42685.1|FRK_HUMAN" -&gt; "P42685.1", "FRK_HUMAN"</span>
+        <span class="n">raw_identifiers</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">parts</span><span class="p">[</span><span class="mi">1</span><span class="p">:])</span>
+
+    <span class="k">for</span> <span class="n">identifier</span> <span class="ow">in</span> <span class="n">raw_identifiers</span><span class="p">:</span>
+        <span class="n">identifier</span> <span class="o">=</span> <span class="n">identifier</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">identifier</span><span class="p">:</span>
+            <span class="n">identifiers</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
+            <span class="n">identifiers</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">strip_version</span><span class="p">(</span><span class="n">identifier</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">identifiers</span></div>
+
+
+
+<div class="viewcode-block" id="ncbi_record_version_number">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinObject.ncbi_record_version_number">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">ncbi_record_version_number</span><span class="p">(</span><span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return an NCBI record's sequence version as an integer.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    record : dict-like</span>
+<span class="sd">        One GBSeq record.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    int</span>
+<span class="sd">        The version, or 0 if it isn't a number.</span>
+<span class="sd">    """</span>
+    <span class="n">version</span> <span class="o">=</span> <span class="n">extract_version</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">version</span><span class="p">)</span> <span class="k">if</span> <span class="n">version</span><span class="o">.</span><span class="n">isdigit</span><span class="p">()</span> <span class="k">else</span> <span class="mi">0</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

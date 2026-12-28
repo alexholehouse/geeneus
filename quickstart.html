@@ -1,0 +1,209 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Getting started &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=37f418d5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Accessions and where they’re looked up" href="guide/accessions.html" />
+    <link rel="prev" title="Installation" href="installation.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Getting started</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#making-a-manager">Making a manager</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#asking-about-a-protein">Asking about a protein</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#when-there-s-nothing-to-find">When there’s nothing to find</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#looking-up-lots-of-proteins">Looking up lots of proteins</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#where-next">Where next</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Getting started</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/quickstart.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="getting-started">
+<h1>Getting started<a class="headerlink" href="#getting-started" title="Link to this heading"></a></h1>
+<p>Everything in geeneus goes through a <a class="reference internal" href="api/proteome.html#geeneus.Proteome.ProteinManager" title="geeneus.Proteome.ProteinManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">ProteinManager</span></code></a>. Make one, then ask it questions about accessions.</p>
+<section id="making-a-manager">
+<h2>Making a manager<a class="headerlink" href="#making-a-manager" title="Link to this heading"></a></h2>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">geeneus</span><span class="w"> </span><span class="kn">import</span> <span class="n">Proteome</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span> <span class="o">=</span> <span class="n">Proteome</span><span class="o">.</span><span class="n">ProteinManager</span><span class="p">(</span><span class="s2">"your.email@example.com"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The email address is sent along with every request to NCBI. NCBI <a class="reference external" href="https://www.ncbi.nlm.nih.gov/books/NBK25497/">asks for one</a> so they can get in touch with you if a script is causing trouble (rather than just blocking it), so please use a real address you actually read.</p>
+<p>The manager also takes a few optional settings. You won’t need any of them to begin with, but here’s what’s there:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">manager</span> <span class="o">=</span> <span class="n">Proteome</span><span class="o">.</span><span class="n">ProteinManager</span><span class="p">(</span>
+    <span class="s2">"your.email@example.com"</span><span class="p">,</span>
+    <span class="n">cache</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>             <span class="c1"># keep every record once it's downloaded (the default)</span>
+    <span class="n">retry</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>                <span class="c1"># retry transient failures this many times</span>
+    <span class="n">uniprotShortcut</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>   <span class="c1"># send UniProt-only accessions straight to UniProt</span>
+    <span class="n">api_key</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>           <span class="c1"># an NCBI API key, for a higher rate limit</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="guide/servers.html"><span class="doc">Rate limits, retries and API keys</span></a> covers <code class="docutils literal notranslate"><span class="pre">retry</span></code> and <code class="docutils literal notranslate"><span class="pre">api_key</span></code>, <a class="reference internal" href="guide/accessions.html"><span class="doc">Accessions and where they’re looked up</span></a> covers <code class="docutils literal notranslate"><span class="pre">uniprotShortcut</span></code>, and <a class="reference internal" href="guide/batches.html"><span class="doc">Looking up lots of proteins</span></a> covers <code class="docutils literal notranslate"><span class="pre">cache</span></code>.</p>
+</section>
+<section id="asking-about-a-protein">
+<h2>Asking about a protein<a class="headerlink" href="#asking-about-a-protein" title="Link to this heading"></a></h2>
+<p>Every per-protein function takes an accession and gives you back one piece of the record. The first call for an accession downloads the record, and after that it’s answered straight from the cache:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"NP_002736"</span><span class="p">)</span>       <span class="c1"># downloads the record...</span>
+<span class="go">'mitogen-activated protein kinase 1 [Homo sapiens]'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_gene_name</span><span class="p">(</span><span class="s2">"NP_002736"</span><span class="p">)</span>          <span class="c1"># ...and this comes from the cache</span>
+<span class="go">'MAPK1'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence</span><span class="p">(</span><span class="s2">"NP_002736"</span><span class="p">)[:</span><span class="mi">20</span><span class="p">]</span>
+<span class="go">'maaaaaagagpemvrgqvfd'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_species</span><span class="p">(</span><span class="s2">"NP_002736"</span><span class="p">)</span>
+<span class="go">'Homo sapiens'</span>
+</pre></div>
+</div>
+<p>Accessions can be in pretty much any common format (RefSeq, UniProt, GI, GenBank/EMBL/DDBJ protein IDs and PDB chains) and in any case:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence_length</span><span class="p">(</span><span class="s2">"p42685"</span><span class="p">)</span>      <span class="c1"># UniProt, lower case</span>
+<span class="go">505</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence_length</span><span class="p">(</span><span class="mi">1842230</span><span class="p">)</span>       <span class="c1"># a GI, as a plain number</span>
+<span class="go">393</span>
+</pre></div>
+</div>
+<p>Sequences always come back in lower case, whichever database they came from.</p>
+</section>
+<section id="when-there-s-nothing-to-find">
+<h2>When there’s nothing to find<a class="headerlink" href="#when-there-s-nothing-to-find" title="Link to this heading"></a></h2>
+<p>If there’s no usable record, you get <code class="docutils literal notranslate"><span class="pre">None</span></code> back (and geeneus logs a warning explaining why, if it has one):</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"ZZZ99999"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>        <span class="c1"># well formed, but nobody's assigned it</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"NOT AN ACCESSION"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>   <span class="c1"># not even sent anywhere</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<p><a class="reference internal" href="guide/records.html"><span class="doc">What’s in a record</span></a> explains how to tell “doesn’t exist” apart from “something went wrong”.</p>
+</section>
+<section id="looking-up-lots-of-proteins">
+<h2>Looking up lots of proteins<a class="headerlink" href="#looking-up-lots-of-proteins" title="Link to this heading"></a></h2>
+<p>If you’ve got more than a handful of accessions, use the batch functions. They fetch everything in as few requests as possible and give you back a dictionary:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">names</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">batch_get_protein_name</span><span class="p">([</span><span class="s2">"NP_002736"</span><span class="p">,</span> <span class="s2">"P42685"</span><span class="p">,</span> <span class="s2">"AAB29246"</span><span class="p">])</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">names</span><span class="p">[</span><span class="s2">"AAB29246"</span><span class="p">]</span>
+<span class="go">'p21 [Homo sapiens]'</span>
+</pre></div>
+</div>
+<p>That’s the single biggest speed-up available to you - see <a class="reference internal" href="guide/batches.html"><span class="doc">Looking up lots of proteins</span></a>.</p>
+</section>
+<section id="where-next">
+<h2>Where next<a class="headerlink" href="#where-next" title="Link to this heading"></a></h2>
+<ul class="simple">
+<li><p><a class="reference internal" href="guide/records.html"><span class="doc">What’s in a record</span></a> - everything you can ask for, and what each answer looks like.</p></li>
+<li><p><a class="reference internal" href="guide/accessions.html"><span class="doc">Accessions and where they’re looked up</span></a> - which accessions work and where they get looked up.</p></li>
+<li><p><a class="reference internal" href="guide/servers.html"><span class="doc">Rate limits, retries and API keys</span></a> - rate limits, retries, API keys and logging.</p></li>
+<li><p><a class="reference internal" href="api/proteome.html"><span class="doc">Proteome</span></a> - the full API reference.</p></li>
+</ul>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="installation.html" class="btn btn-neutral float-left" title="Installation" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="guide/accessions.html" class="btn btn-neutral float-right" title="Accessions and where they’re looked up" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

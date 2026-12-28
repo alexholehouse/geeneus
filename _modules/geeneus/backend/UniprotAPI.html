@@ -1,0 +1,1166 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>geeneus.backend.UniprotAPI &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">geeneus.backend.UniprotAPI</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for geeneus.backend.UniprotAPI</h1><div class="highlight"><pre>
+<span></span><span class="c1"># UniProt and InterPro access layer (private)</span>
+<span class="c1">#</span>
+<span class="c1"># Copyright 2012-2026 by Alex Holehouse - see LICENSE for more info</span>
+<span class="c1"># Contact at alex.holehouse@wustl.edu</span>
+
+<span class="sd">"""Fetch UniProtKB entries, turn their XML into ProteinObjects, and get Pfam</span>
+<span class="sd">domain coordinates from InterPro.</span>
+
+<span class="sd">UniProt entries are fetched in batches through the REST API's</span>
+<span class="sd">``/uniprotkb/accessions`` endpoint and matched back to the requested</span>
+<span class="sd">accessions by the ``&lt;accession&gt;`` elements in each entry (UniProt silently</span>
+<span class="sd">drops accessions it doesn't know, so position in the reply means nothing).</span>
+
+<span class="sd">Isoform sequences are rebuilt locally from the entry's splice-variant</span>
+<span class="sd">features, so they cost no extra requests. UniProt XML doesn't include domain</span>
+<span class="sd">coordinates, so those come from InterPro, but only when someone asks for them.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">xml.etree.ElementTree</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">ET</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">MutableMapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Final</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">requests</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.Accessions</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">SWISSPROT_LOCUS_LABEL</span><span class="p">,</span>
+    <span class="n">UNKNOWN_CODE</span><span class="p">,</span>
+    <span class="n">ID_type</span><span class="p">,</span>
+    <span class="n">uniprot_query_accession</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.Isoforms</span><span class="w"> </span><span class="kn">import</span> <span class="n">IsoformDescription</span><span class="p">,</span> <span class="n">SpliceEvent</span><span class="p">,</span> <span class="n">build_isoforms</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.Networking</span><span class="w"> </span><span class="kn">import</span> <span class="n">INTERPRO</span><span class="p">,</span> <span class="n">UNIPROT</span><span class="p">,</span> <span class="n">HttpClient</span><span class="p">,</span> <span class="n">NetworkError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.ProteinObject</span><span class="w"> </span><span class="kn">import</span> <span class="n">UNIPROT_DATABASE</span><span class="p">,</span> <span class="n">ProteinObject</span><span class="p">,</span> <span class="n">build_deletion</span><span class="p">,</span> <span class="n">build_substitution</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="n">UNIPROT_NAMESPACE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"http://uniprot.org/uniprot"</span>
+<span class="n">NS</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"u"</span><span class="p">:</span> <span class="n">UNIPROT_NAMESPACE</span><span class="p">}</span>
+<span class="n">ENTRY_TAG</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="se">{{</span><span class="si">{</span><span class="n">UNIPROT_NAMESPACE</span><span class="si">}</span><span class="se">}}</span><span class="s2">entry"</span>
+
+<span class="c1"># keep the default namespace (rather than "ns0:") when we write entries back</span>
+<span class="c1"># out as raw XML strings</span>
+<span class="n">ET</span><span class="o">.</span><span class="n">register_namespace</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="n">UNIPROT_NAMESPACE</span><span class="p">)</span>
+
+<span class="c1"># Source: https://rest.uniprot.org/docs/ (UniProtKB "accessions" endpoint)</span>
+<span class="n">UNIPROT_ACCESSIONS_URL</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"https://rest.uniprot.org/uniprotkb/accessions"</span>
+
+<span class="c1"># The accessions endpoint only finds entries by their *primary* accession. An</span>
+<span class="c1"># old accession that's been merged into another entry (so it's now one of that</span>
+<span class="c1"># entry's secondary accessions) gets nothing back, so we look for those</span>
+<span class="c1"># afterwards by searching the sec_acc field. Checked December 2026: B4DY49,</span>
+<span class="c1"># merged into P42685, gets an empty reply from the accessions endpoint but</span>
+<span class="c1"># P42685 from a sec_acc search.</span>
+<span class="c1"># Source: https://www.uniprot.org/help/query-fields</span>
+<span class="n">UNIPROT_SEARCH_URL</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"https://rest.uniprot.org/uniprotkb/search"</span>
+<span class="n">UNIPROT_SECONDARY_ACCESSION_FIELD</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"sec_acc"</span>
+
+<span class="c1"># Search results come at most 500 to a page (UniProt's own error message for</span>
+<span class="c1"># more: "'size' must be less than or equal to 500"), each linking to the next</span>
+<span class="c1"># with a Link header. Source: https://www.uniprot.org/help/pagination</span>
+<span class="n">UNIPROT_SEARCH_PAGE_SIZE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">500</span>
+
+<span class="c1"># The accessions endpoint accepts at most 1000 accessions per request (its</span>
+<span class="c1"># own error message: "Only '1000' accessions are allowed in each request").</span>
+<span class="c1"># Entries are ~50-150 kB of XML each, so we ask for 100 at a time to keep</span>
+<span class="c1"># each reply to around 10 MB.</span>
+<span class="n">UNIPROT_BATCH_SIZE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">100</span>
+
+<span class="c1"># Pfam was retired in 2023 and its data now lives in InterPro.</span>
+<span class="c1"># Source: https://interpro-documentation.readthedocs.io/en/latest/api.html</span>
+<span class="n">INTERPRO_PFAM_URL_TEMPLATE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">"https://www.ebi.ac.uk/interpro/api/entry/pfam/protein/uniprot/</span><span class="si">{accession}</span><span class="s2">/"</span>
+
+
+<div class="viewcode-block" id="UniprotAPIException">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.UniprotAPIException">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">UniprotAPIException</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Raised when a UniProt entry is missing data we rely on."""</span></div>
+
+
+
+<div class="viewcode-block" id="UniprotFetchResult">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.UniprotFetchResult">[docs]</a>
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">UniprotFetchResult</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What came back from a batch UniProt lookup.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    records : dict of str to ProteinObject</span>
+<span class="sd">        Parsed records keyed by the requested accession.</span>
+<span class="sd">    failed : set of str</span>
+<span class="sd">        Requested accessions we couldn't retrieve or parse.</span>
+
+<span class="sd">    Requested accessions in neither collection weren't found by UniProt.</span>
+<span class="sd">    """</span>
+
+    <span class="n">records</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ProteinObject</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">failed</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">set</span><span class="p">)</span></div>
+
+
+
+<span class="c1"># ==========================================================================</span>
+<span class="c1"># UniProt XML parsing</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_text</span><span class="p">(</span><span class="n">element</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return an element's text (empty string if there's no element or text).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    element : Element or None</span>
+<span class="sd">        XML element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        Stripped text content.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="n">element</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">element</span><span class="o">.</span><span class="n">text</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+    <span class="k">return</span> <span class="n">element</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+
+
+<div class="viewcode-block" id="entry_accessions">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.entry_accessions">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">entry_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return every accession (primary first, then secondary) of an entry.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of str</span>
+<span class="sd">        Upper-case accessions.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">_text</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">accession</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:accession"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)]</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_protein_name</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">,</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the recommended (or failing that, submitted) full name.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession, for error messages.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The protein's full name.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    UniprotAPIException</span>
+<span class="sd">        If the entry doesn't have exactly one ``&lt;protein&gt;`` element or names</span>
+<span class="sd">        no protein at all.</span>
+<span class="sd">    """</span>
+    <span class="n">proteins</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:protein"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">proteins</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">UniprotAPIException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Expected one 'protein' element for </span><span class="si">{</span><span class="n">accession</span><span class="si">}</span><span class="s2">, found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">proteins</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">name_path</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"u:recommendedName/u:fullName"</span><span class="p">,</span> <span class="s2">"u:submittedName/u:fullName"</span><span class="p">):</span>
+        <span class="n">full_name</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">proteins</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">name_path</span><span class="p">,</span> <span class="n">NS</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">full_name</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">full_name</span>
+
+    <span class="k">raise</span> <span class="n">UniprotAPIException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Unable to find a protein name in the UniProt entry for </span><span class="si">{</span><span class="n">accession</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_canonical_sequence</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">,</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return the canonical sequence (lower case) and its version.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession, for error messages.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    tuple of (str, str)</span>
+<span class="sd">        ``(sequence, version)``.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    UniprotAPIException</span>
+<span class="sd">        If the entry has no sequence.</span>
+<span class="sd">    """</span>
+    <span class="n">sequence_element</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:sequence"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">sequence_element</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">sequence_element</span><span class="o">.</span><span class="n">text</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">UniprotAPIException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No sequence in the UniProt entry for </span><span class="si">{</span><span class="n">accession</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="n">sequence</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">sequence_element</span><span class="o">.</span><span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">())</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">sequence_element</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"version"</span><span class="p">,</span> <span class="s2">"1"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_gene_name</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the entry's gene name.</span>
+
+<span class="sd">    The primary name of the first ``&lt;gene&gt;`` element is used, falling back to</span>
+<span class="sd">    its first listed name.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        Gene name, or an empty string if the entry names no gene.</span>
+<span class="sd">    """</span>
+    <span class="n">gene</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:gene"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">gene</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">""</span>
+
+    <span class="n">names</span> <span class="o">=</span> <span class="n">gene</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:name"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">name</span> <span class="ow">in</span> <span class="n">names</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"primary"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_text</span><span class="p">(</span><span class="n">name</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_text</span><span class="p">(</span><span class="n">names</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">names</span> <span class="k">else</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_gene_id</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the NCBI GeneID cross-reference of an entry.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The GeneID, or an empty string if there isn't one.</span>
+<span class="sd">    """</span>
+    <span class="n">reference</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:dbReference[@type='GeneID']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">reference</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span> <span class="k">if</span> <span class="n">reference</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">""</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_typed_accession</span><span class="p">(</span><span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Pair an accession with its type name, if it's a recognised type.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Any accession.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    tuple of (str, str) or None</span>
+<span class="sd">        ``(type, accession)``, or None for unrecognised accessions.</span>
+<span class="sd">    """</span>
+    <span class="n">type_code</span><span class="p">,</span> <span class="n">type_name</span> <span class="o">=</span> <span class="n">ID_type</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">type_code</span> <span class="o">==</span> <span class="n">UNKNOWN_CODE</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">type_name</span><span class="p">),</span> <span class="n">accession</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_other_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""List the accessions an entry is known by.</span>
+
+<span class="sd">    Covers the entry's own accessions, its entry name (as a Swissprot-Locus),</span>
+<span class="sd">    EMBL protein IDs and RefSeq/IPI cross references - the same set as</span>
+<span class="sd">    earlier geeneus versions, now as ``(type, accession)`` pairs to match</span>
+<span class="sd">    NCBI-derived records.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of (str, str)</span>
+<span class="sd">        Sorted, de-duplicated ``(type, accession)`` pairs.</span>
+<span class="sd">    """</span>
+    <span class="n">candidates</span> <span class="o">=</span> <span class="n">entry_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+
+    <span class="k">for</span> <span class="n">reference</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:dbReference[@type='EMBL']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">prop</span> <span class="ow">in</span> <span class="n">reference</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:property[@type='protein sequence ID']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">):</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">prop</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+
+    <span class="k">for</span> <span class="n">reference</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:dbReference"</span><span class="p">,</span> <span class="n">NS</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">reference</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"RefSeq"</span><span class="p">,</span> <span class="s2">"IPI"</span><span class="p">):</span>
+            <span class="n">candidates</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">reference</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+
+    <span class="n">typed_accessions</span> <span class="o">=</span> <span class="p">{</span><span class="n">pair</span> <span class="k">for</span> <span class="n">pair</span> <span class="ow">in</span> <span class="nb">map</span><span class="p">(</span><span class="n">_typed_accession</span><span class="p">,</span> <span class="n">candidates</span><span class="p">)</span> <span class="k">if</span> <span class="n">pair</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">}</span>
+
+    <span class="n">entry_name</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">entry</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:name"</span><span class="p">,</span> <span class="n">NS</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">entry_name</span><span class="p">:</span>
+        <span class="n">typed_accessions</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">SWISSPROT_LOCUS_LABEL</span><span class="p">,</span> <span class="n">entry_name</span><span class="p">))</span>
+    <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">typed_accessions</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_species</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the scientific name of the source organism.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str or None</span>
+<span class="sd">        Scientific name, or None if the entry doesn't give one.</span>
+<span class="sd">    """</span>
+    <span class="n">name</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:organism/u:name[@type='scientific']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_text</span><span class="p">(</span><span class="n">name</span><span class="p">)</span> <span class="k">if</span> <span class="n">name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_host</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">,</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the viral host as ``"Scientific name (Common name)"``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession, for error messages.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        Host description, or ``"N/A"`` for non-viral proteins.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    UniprotAPIException</span>
+<span class="sd">        If there's an ``organismHost`` element that names no organism.</span>
+<span class="sd">    """</span>
+    <span class="n">host</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:organismHost"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">host</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">"N/A"</span>
+
+    <span class="n">scientific_name</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">host</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:name[@type='scientific']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">))</span>
+    <span class="n">common_name</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">host</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:name[@type='common']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">scientific_name</span> <span class="ow">and</span> <span class="n">common_name</span><span class="p">:</span>
+        <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">scientific_name</span><span class="si">}</span><span class="s2"> (</span><span class="si">{</span><span class="n">common_name</span><span class="si">}</span><span class="s2">)"</span>
+    <span class="k">if</span> <span class="n">scientific_name</span> <span class="ow">or</span> <span class="n">common_name</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">scientific_name</span> <span class="ow">or</span> <span class="n">common_name</span>
+
+    <span class="k">raise</span> <span class="n">UniprotAPIException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"'organismHost' in the UniProt entry for </span><span class="si">{</span><span class="n">accession</span><span class="si">}</span><span class="s2"> names no organism"</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_taxonomy</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return the lower-case lineage of the source organism, root first.</span>
+
+<span class="sd">    Lower case matches the NCBI-derived lineage.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of str</span>
+<span class="sd">        Lineage.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">_text</span><span class="p">(</span><span class="n">taxon</span><span class="p">)</span><span class="o">.</span><span class="n">lower</span><span class="p">()</span> <span class="k">for</span> <span class="n">taxon</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:organism/u:lineage/u:taxon"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_feature_location</span><span class="p">(</span><span class="n">feature</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the 1-based, inclusive (start, end) of a UniProt feature.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature : Element</span>
+<span class="sd">        A UniProt ``&lt;feature&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    tuple of (int, int) or None</span>
+<span class="sd">        Start and end, or None if the location is unknown or uncertain.</span>
+<span class="sd">    """</span>
+    <span class="n">position</span> <span class="o">=</span> <span class="n">feature</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:location/u:position"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">position</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">position</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"position"</span><span class="p">):</span>
+        <span class="n">point</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">position</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"position"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">point</span><span class="p">,</span> <span class="n">point</span>
+
+    <span class="n">begin</span> <span class="o">=</span> <span class="n">feature</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:location/u:begin"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="n">end</span> <span class="o">=</span> <span class="n">feature</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:location/u:end"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">begin</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">end</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">begin</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"position"</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"position"</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">begin</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"position"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)),</span> <span class="nb">int</span><span class="p">(</span><span class="n">end</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"position"</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_variant_notes</span><span class="p">(</span><span class="n">feature</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Build the notes field for a UniProt variant (description plus ID).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    feature : Element</span>
+<span class="sd">        A ``sequence variant`` feature.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        e.g. ``"In dbSNP:rs34704018. id=VAR_041702"``.</span>
+<span class="sd">    """</span>
+    <span class="n">description</span> <span class="o">=</span> <span class="n">feature</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"description"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="n">feature_id</span> <span class="o">=</span> <span class="n">feature</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">description</span><span class="si">}</span><span class="s2"> id=</span><span class="si">{</span><span class="n">feature_id</span><span class="si">}</span><span class="s2">"</span> <span class="k">if</span> <span class="n">feature_id</span> <span class="k">else</span> <span class="n">description</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_variants</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">,</span> <span class="n">sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Build the variant list for a UniProt entry.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+<span class="sd">    sequence : str</span>
+<span class="sd">        Canonical sequence, used to fill in deleted residues.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession, for warning messages.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of dict</span>
+<span class="sd">        Variant dictionaries in the same format as NCBI-derived records. A</span>
+<span class="sd">        feature listing several alternative residues gives one dictionary per</span>
+<span class="sd">        alternative. Features with no usable location are skipped with a</span>
+<span class="sd">        warning.</span>
+<span class="sd">    """</span>
+    <span class="n">variants</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">skipped_ids</span> <span class="o">=</span> <span class="p">[]</span>
+
+    <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:feature[@type='sequence variant']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">):</span>
+        <span class="n">location</span> <span class="o">=</span> <span class="n">_feature_location</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">location</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">skipped_ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">feature</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">"&lt;no id&gt;"</span><span class="p">))</span>
+            <span class="k">continue</span>
+
+        <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">location</span>
+        <span class="n">notes</span> <span class="o">=</span> <span class="n">_variant_notes</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+        <span class="n">original</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">feature</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:original"</span><span class="p">,</span> <span class="n">NS</span><span class="p">))</span> <span class="ow">or</span> <span class="n">sequence</span><span class="p">[</span><span class="n">start</span> <span class="o">-</span> <span class="mi">1</span> <span class="p">:</span> <span class="n">end</span><span class="p">]</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+        <span class="n">alternatives</span> <span class="o">=</span> <span class="p">[</span><span class="n">_text</span><span class="p">(</span><span class="n">variation</span><span class="p">)</span> <span class="k">for</span> <span class="n">variation</span> <span class="ow">in</span> <span class="n">feature</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:variation"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)]</span>
+
+        <span class="c1"># a variant with no &lt;variation&gt; element is a deletion of the region</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">any</span><span class="p">(</span><span class="n">alternatives</span><span class="p">):</span>
+            <span class="n">variants</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">build_deletion</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">notes</span><span class="p">))</span>
+            <span class="k">continue</span>
+
+        <span class="k">for</span> <span class="n">alternative</span> <span class="ow">in</span> <span class="n">alternatives</span><span class="p">:</span>
+            <span class="n">variants</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">build_substitution</span><span class="p">(</span><span class="n">start</span><span class="p">,</span> <span class="n">original</span><span class="p">,</span> <span class="n">alternative</span><span class="p">,</span> <span class="n">notes</span><span class="p">))</span>
+
+    <span class="k">if</span> <span class="n">skipped_ids</span><span class="p">:</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+            <span class="s2">"Skipped </span><span class="si">%d</span><span class="s2"> variant(s) of </span><span class="si">%s</span><span class="s2"> with no known location: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">skipped_ids</span><span class="p">),</span> <span class="n">accession</span><span class="p">,</span> <span class="n">skipped_ids</span>
+        <span class="p">)</span>
+    <span class="k">return</span> <span class="n">variants</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_splice_events</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">,</span> <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SpliceEvent</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Collect an entry's splice-variant features as SpliceEvents.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession, for warning messages.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict of str to SpliceEvent</span>
+<span class="sd">        Events keyed by VSP ID.</span>
+<span class="sd">    """</span>
+    <span class="n">events</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">feature</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:feature[@type='splice variant']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">):</span>
+        <span class="n">event_id</span> <span class="o">=</span> <span class="n">feature</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">)</span>
+        <span class="n">location</span> <span class="o">=</span> <span class="n">_feature_location</span><span class="p">(</span><span class="n">feature</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">event_id</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">location</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Skipping a splice variant of </span><span class="si">%s</span><span class="s2"> with no ID or location"</span><span class="p">,</span> <span class="n">accession</span><span class="p">)</span>
+            <span class="k">continue</span>
+
+        <span class="n">start</span><span class="p">,</span> <span class="n">end</span> <span class="o">=</span> <span class="n">location</span>
+        <span class="n">original</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">feature</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:original"</span><span class="p">,</span> <span class="n">NS</span><span class="p">))</span> <span class="ow">or</span> <span class="kc">None</span>
+        <span class="n">replacement</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">feature</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:variation"</span><span class="p">,</span> <span class="n">NS</span><span class="p">))</span>
+        <span class="n">events</span><span class="p">[</span><span class="n">event_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">SpliceEvent</span><span class="p">(</span><span class="n">event_id</span><span class="p">,</span> <span class="n">start</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="n">end</span><span class="p">,</span> <span class="n">replacement</span><span class="p">,</span> <span class="n">original</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">events</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_isoform_descriptions</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">IsoformDescription</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""List the isoforms that are described by splice events.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of IsoformDescription</span>
+<span class="sd">        The displayed (canonical) isoform and isoforms whose sequence is</span>
+<span class="sd">        "external" or "not described" are left out, as in NCBI records.</span>
+<span class="sd">    """</span>
+    <span class="n">descriptions</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">isoform</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:comment[@type='alternative products']/u:isoform"</span><span class="p">,</span> <span class="n">NS</span><span class="p">):</span>
+        <span class="n">sequence_info</span> <span class="o">=</span> <span class="n">isoform</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:sequence"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">sequence_info</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">sequence_info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"type"</span><span class="p">)</span> <span class="o">!=</span> <span class="s2">"described"</span><span class="p">:</span>
+            <span class="k">continue</span>
+
+        <span class="n">isoform_id</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">isoform</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:id"</span><span class="p">,</span> <span class="n">NS</span><span class="p">))</span>
+        <span class="n">name</span> <span class="o">=</span> <span class="n">_text</span><span class="p">(</span><span class="n">isoform</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:name"</span><span class="p">,</span> <span class="n">NS</span><span class="p">))</span>
+        <span class="n">event_ids</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="n">sequence_info</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ref"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span><span class="o">.</span><span class="n">split</span><span class="p">())</span>
+        <span class="k">if</span> <span class="n">isoform_id</span> <span class="ow">and</span> <span class="n">event_ids</span><span class="p">:</span>
+            <span class="n">descriptions</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">IsoformDescription</span><span class="p">(</span><span class="n">isoform_id</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">event_ids</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">descriptions</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pfam_short_names</span><span class="p">(</span><span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Map each Pfam family referenced by the entry to its short name.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict of str to str</span>
+<span class="sd">        e.g. ``{"PF00017": "SH2"}``.</span>
+<span class="sd">    """</span>
+    <span class="n">short_names</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">reference</span> <span class="ow">in</span> <span class="n">entry</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:dbReference[@type='Pfam']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">):</span>
+        <span class="n">entry_name</span> <span class="o">=</span> <span class="n">reference</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">"u:property[@type='entry name']"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">entry_name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">reference</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">):</span>
+            <span class="n">short_names</span><span class="p">[</span><span class="n">reference</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"id"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)]</span> <span class="o">=</span> <span class="n">entry_name</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"value"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">short_names</span>
+
+
+<div class="viewcode-block" id="parse_uniprot_entry">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.parse_uniprot_entry">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_uniprot_entry</span><span class="p">(</span><span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProteinObject</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Turn one UniProt ``&lt;entry&gt;`` element into a ProteinObject.</span>
+
+<span class="sd">    Domains are left unfetched (they need an InterPro request); everything</span>
+<span class="sd">    else, including isoform sequences, comes from the entry itself.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Datastore key the record is stored under.</span>
+<span class="sd">    entry : Element</span>
+<span class="sd">        A UniProt ``&lt;entry&gt;`` element.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    ProteinObject</span>
+<span class="sd">        A record with ``exists()`` True.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    UniprotAPIException</span>
+<span class="sd">        If the entry is missing data every record should have.</span>
+<span class="sd">    """</span>
+    <span class="n">sequence</span><span class="p">,</span> <span class="n">version</span> <span class="o">=</span> <span class="n">_canonical_sequence</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">accession</span><span class="p">)</span>
+    <span class="n">known_accessions</span> <span class="o">=</span> <span class="n">entry_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+    <span class="n">primary_accession</span> <span class="o">=</span> <span class="n">known_accessions</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">known_accessions</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">created</span> <span class="o">=</span> <span class="n">entry</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"created"</span><span class="p">,</span> <span class="s2">""</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">created</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="n">UniprotAPIException</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No creation date in the UniProt entry for </span><span class="si">{</span><span class="n">accession</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">ProteinObject</span><span class="o">.</span><span class="n">from_fields</span><span class="p">(</span>
+        <span class="n">accession</span><span class="p">,</span>
+        <span class="n">database</span><span class="o">=</span><span class="n">UNIPROT_DATABASE</span><span class="p">,</span>
+        <span class="n">raw_xml</span><span class="o">=</span><span class="n">ET</span><span class="o">.</span><span class="n">tostring</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">encoding</span><span class="o">=</span><span class="s2">"unicode"</span><span class="p">),</span>
+        <span class="n">name</span><span class="o">=</span><span class="n">_protein_name</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">accession</span><span class="p">),</span>
+        <span class="n">version</span><span class="o">=</span><span class="n">version</span><span class="p">,</span>
+        <span class="n">sequence</span><span class="o">=</span><span class="n">sequence</span><span class="p">,</span>
+        <span class="n">creation_date</span><span class="o">=</span><span class="n">created</span><span class="p">,</span>
+        <span class="n">gene_id</span><span class="o">=</span><span class="n">_gene_id</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span>
+        <span class="n">gene_name</span><span class="o">=</span><span class="n">_gene_name</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span>
+        <span class="n">other_accessions</span><span class="o">=</span><span class="n">_other_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span>
+        <span class="n">species</span><span class="o">=</span><span class="n">_species</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span>
+        <span class="n">taxonomy</span><span class="o">=</span><span class="n">_taxonomy</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span>
+        <span class="n">host</span><span class="o">=</span><span class="n">_host</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">accession</span><span class="p">),</span>
+        <span class="n">domains</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">isoforms</span><span class="o">=</span><span class="n">build_isoforms</span><span class="p">(</span><span class="n">sequence</span><span class="p">,</span> <span class="n">_isoform_descriptions</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span> <span class="n">_splice_events</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">accession</span><span class="p">),</span> <span class="n">accession</span><span class="p">),</span>
+        <span class="n">variants</span><span class="o">=</span><span class="n">_variants</span><span class="p">(</span><span class="n">entry</span><span class="p">,</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">accession</span><span class="p">),</span>
+        <span class="n">pfam_short_names</span><span class="o">=</span><span class="n">_pfam_short_names</span><span class="p">(</span><span class="n">entry</span><span class="p">),</span>
+        <span class="n">uniprot_accession</span><span class="o">=</span><span class="n">primary_accession</span><span class="p">,</span>
+    <span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="parse_interpro_pfam_domains">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.parse_interpro_pfam_domains">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">parse_interpro_pfam_domains</span><span class="p">(</span>
+    <span class="n">payload</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">],</span> <span class="n">protein_accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">short_names</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Turn one page of an InterPro Pfam-by-protein reply into domain dicts.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    payload : mapping</span>
+<span class="sd">        Decoded JSON from ``/api/entry/pfam/protein/uniprot/&lt;accession&gt;/``.</span>
+<span class="sd">    protein_accession : str</span>
+<span class="sd">        Protein accession to record in each domain (as earlier versions did).</span>
+<span class="sd">    short_names : mapping of str to str</span>
+<span class="sd">        Pfam accession -&gt; short name (e.g. ``PF00017 -&gt; SH2``), from the</span>
+<span class="sd">        UniProt entry. InterPro's longer name is used for any family missing</span>
+<span class="sd">        from this map.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of dict</span>
+<span class="sd">        One dictionary per domain occurrence with keys type, label, accession,</span>
+<span class="sd">        start and stop (1-based, inclusive). Discontinuous domains run from</span>
+<span class="sd">        their first fragment's start to their last fragment's end.</span>
+<span class="sd">    """</span>
+    <span class="n">domains</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"results"</span><span class="p">,</span> <span class="p">[]):</span>
+        <span class="n">metadata</span> <span class="o">=</span> <span class="n">result</span><span class="p">[</span><span class="s2">"metadata"</span><span class="p">]</span>
+        <span class="n">label</span> <span class="o">=</span> <span class="n">short_names</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">metadata</span><span class="p">[</span><span class="s2">"accession"</span><span class="p">])</span> <span class="ow">or</span> <span class="n">metadata</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"name"</span><span class="p">)</span>
+
+        <span class="k">for</span> <span class="n">protein</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"proteins"</span><span class="p">,</span> <span class="p">[]):</span>
+            <span class="k">for</span> <span class="n">location</span> <span class="ow">in</span> <span class="n">protein</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"entry_protein_locations"</span><span class="p">,</span> <span class="p">[]):</span>
+                <span class="n">fragments</span> <span class="o">=</span> <span class="n">location</span><span class="p">[</span><span class="s2">"fragments"</span><span class="p">]</span>
+                <span class="n">domains</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                    <span class="p">{</span>
+                        <span class="s2">"type"</span><span class="p">:</span> <span class="s2">"pfam"</span><span class="p">,</span>
+                        <span class="s2">"label"</span><span class="p">:</span> <span class="n">label</span><span class="p">,</span>
+                        <span class="s2">"accession"</span><span class="p">:</span> <span class="n">protein_accession</span><span class="p">,</span>
+                        <span class="s2">"start"</span><span class="p">:</span> <span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">fragment</span><span class="p">[</span><span class="s2">"start"</span><span class="p">])</span> <span class="k">for</span> <span class="n">fragment</span> <span class="ow">in</span> <span class="n">fragments</span><span class="p">),</span>
+                        <span class="s2">"stop"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">fragment</span><span class="p">[</span><span class="s2">"end"</span><span class="p">])</span> <span class="k">for</span> <span class="n">fragment</span> <span class="ow">in</span> <span class="n">fragments</span><span class="p">),</span>
+                    <span class="p">}</span>
+                <span class="p">)</span>
+    <span class="k">return</span> <span class="n">domains</span></div>
+
+
+
+<div class="viewcode-block" id="iter_uniprot_xml_entries">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.iter_uniprot_xml_entries">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">iter_uniprot_xml_entries</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Stream ``&lt;entry&gt;`` elements from a UniProt XML file.</span>
+
+<span class="sd">    The file is read incrementally, so very large downloads don't have to fit</span>
+<span class="sd">    in memory. Each element is cleared once the caller moves on.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    path : str or Path</span>
+<span class="sd">        A UniProt XML file (e.g. downloaded from the UniProt website).</span>
+
+<span class="sd">    Yields</span>
+<span class="sd">    ------</span>
+<span class="sd">    Element</span>
+<span class="sd">        One ``&lt;entry&gt;`` element at a time.</span>
+<span class="sd">    """</span>
+    <span class="k">for</span> <span class="n">_event</span><span class="p">,</span> <span class="n">element</span> <span class="ow">in</span> <span class="n">ET</span><span class="o">.</span><span class="n">iterparse</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">events</span><span class="o">=</span><span class="p">(</span><span class="s2">"end"</span><span class="p">,)):</span>
+        <span class="k">if</span> <span class="n">element</span><span class="o">.</span><span class="n">tag</span> <span class="o">==</span> <span class="n">ENTRY_TAG</span><span class="p">:</span>
+            <span class="k">yield</span> <span class="n">element</span>
+            <span class="n">element</span><span class="o">.</span><span class="n">clear</span><span class="p">()</span></div>
+
+
+
+<span class="c1"># ==========================================================================</span>
+<span class="c1"># Networking</span>
+
+
+<div class="viewcode-block" id="UniprotAPI">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.UniprotAPI">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">UniprotAPI</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Fetches and parses UniProt entries, and Pfam domains from InterPro.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    http : HttpClient, optional</span>
+<span class="sd">        Client used for every request. A new one is created by default.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">http</span><span class="p">:</span> <span class="n">HttpClient</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">http</span> <span class="o">=</span> <span class="n">http</span> <span class="k">if</span> <span class="n">http</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">HttpClient</span><span class="p">()</span>
+
+<div class="viewcode-block" id="UniprotAPI.fetch_records">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.UniprotAPI.fetch_records">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">fetch_records</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accessions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">UniprotFetchResult</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fetch and parse UniProt entries for a set of accessions.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        accessions : sequence of str</span>
+<span class="sd">            Upper-case UniProt accessions (versions and isoform suffixes are</span>
+<span class="sd">            removed before querying).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        UniprotFetchResult</span>
+<span class="sd">            Parsed records and the accessions that failed. Anything in</span>
+<span class="sd">            neither wasn't found by UniProt (or was split into several</span>
+<span class="sd">            entries, so it can't be resolved to one).</span>
+<span class="sd">        """</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">UniprotFetchResult</span><span class="p">()</span>
+        <span class="n">unique_accessions</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">accessions</span><span class="p">))</span>
+
+        <span class="k">for</span> <span class="n">batch_start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">unique_accessions</span><span class="p">),</span> <span class="n">UNIPROT_BATCH_SIZE</span><span class="p">):</span>
+            <span class="n">batch</span> <span class="o">=</span> <span class="n">unique_accessions</span><span class="p">[</span><span class="n">batch_start</span> <span class="p">:</span> <span class="n">batch_start</span> <span class="o">+</span> <span class="n">UNIPROT_BATCH_SIZE</span><span class="p">]</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fetch_batch</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+
+        <span class="c1"># anything still missing may be an old accession that's since been</span>
+        <span class="c1"># merged into another entry, which the accessions endpoint can't find</span>
+        <span class="n">missing</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">accession</span>
+            <span class="k">for</span> <span class="n">accession</span> <span class="ow">in</span> <span class="n">unique_accessions</span>
+            <span class="k">if</span> <span class="n">accession</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">records</span> <span class="ow">and</span> <span class="n">accession</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">failed</span>
+        <span class="p">]</span>
+        <span class="k">for</span> <span class="n">batch_start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">missing</span><span class="p">),</span> <span class="n">UNIPROT_BATCH_SIZE</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fetch_by_secondary_accession</span><span class="p">(</span><span class="n">missing</span><span class="p">[</span><span class="n">batch_start</span> <span class="p">:</span> <span class="n">batch_start</span> <span class="o">+</span> <span class="n">UNIPROT_BATCH_SIZE</span><span class="p">],</span> <span class="n">result</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">result</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fetch_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accessions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">result</span><span class="p">:</span> <span class="n">UniprotFetchResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fetch one batch of accessions by their primary accession into ``result``.</span>
+
+<span class="sd">        If UniProt rejects the batch as a bad request, it's split in half and</span>
+<span class="sd">        each half retried, so one odd accession can't sink the rest.</span>
+
+<span class="sd">        Only primary accessions are matched here. An entry in the reply may</span>
+<span class="sd">        list a requested accession as secondary, but other entries we didn't</span>
+<span class="sd">        ask for could list it too (when an entry is split in two, both halves</span>
+<span class="sd">        keep the old accession), so that's left to</span>
+<span class="sd">        ``_fetch_by_secondary_accession``, which sees every entry that does.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        accessions : sequence of str</span>
+<span class="sd">            At most ``UNIPROT_BATCH_SIZE`` accessions.</span>
+<span class="sd">        result : UniprotFetchResult</span>
+<span class="sd">            Collects records and failures.</span>
+<span class="sd">        """</span>
+        <span class="n">query_accessions</span> <span class="o">=</span> <span class="p">[</span><span class="n">uniprot_query_accession</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span> <span class="k">for</span> <span class="n">accession</span> <span class="ow">in</span> <span class="n">accessions</span><span class="p">]</span>
+        <span class="n">params</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"accessions"</span><span class="p">:</span> <span class="s2">","</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">query_accessions</span><span class="p">)),</span> <span class="s2">"format"</span><span class="p">:</span> <span class="s2">"xml"</span><span class="p">}</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">http</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">UNIPROT</span><span class="p">,</span> <span class="s2">"GET"</span><span class="p">,</span> <span class="n">UNIPROT_ACCESSIONS_URL</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">NetworkError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Couldn't fetch </span><span class="si">%d</span><span class="s2"> UniProt entries: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">accessions</span><span class="p">),</span> <span class="n">error</span><span class="p">)</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">failed</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">accessions</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="n">requests</span><span class="o">.</span><span class="n">codes</span><span class="o">.</span><span class="n">bad_request</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">accessions</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">middle</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">accessions</span><span class="p">)</span> <span class="o">//</span> <span class="mi">2</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fetch_batch</span><span class="p">(</span><span class="n">accessions</span><span class="p">[:</span><span class="n">middle</span><span class="p">],</span> <span class="n">result</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fetch_batch</span><span class="p">(</span><span class="n">accessions</span><span class="p">[</span><span class="n">middle</span><span class="p">:],</span> <span class="n">result</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="n">entries</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entries_from_reply</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="n">accessions</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">entries</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="n">entries_by_primary_accession</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">entry_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">)[</span><span class="mi">0</span><span class="p">]:</span> <span class="n">entry</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">entries</span> <span class="k">if</span> <span class="n">entry_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+        <span class="p">}</span>
+        <span class="k">for</span> <span class="n">accession</span><span class="p">,</span> <span class="n">query_accession</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">accessions</span><span class="p">,</span> <span class="n">query_accessions</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="n">matched_entry</span> <span class="o">=</span> <span class="n">entries_by_primary_accession</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">query_accession</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">matched_entry</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_store_entry</span><span class="p">(</span><span class="n">accession</span><span class="p">,</span> <span class="n">matched_entry</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fetch_by_secondary_accession</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accessions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">result</span><span class="p">:</span> <span class="n">UniprotFetchResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Look for accessions that other entries now list as secondary.</span>
+
+<span class="sd">        One search finds every entry listing any of the accessions. An</span>
+<span class="sd">        accession listed by exactly one entry gets that entry. One listed by</span>
+<span class="sd">        several was split up (demerged), so there's no single right answer</span>
+<span class="sd">        and it's left out with a warning, like any other accession UniProt</span>
+<span class="sd">        doesn't have.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        accessions : sequence of str</span>
+<span class="sd">            At most ``UNIPROT_BATCH_SIZE`` well-formed accessions that weren't</span>
+<span class="sd">            found by primary accession.</span>
+<span class="sd">        result : UniprotFetchResult</span>
+<span class="sd">            Collects records and failures.</span>
+<span class="sd">        """</span>
+        <span class="n">query_accessions</span> <span class="o">=</span> <span class="p">[</span><span class="n">uniprot_query_accession</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span> <span class="k">for</span> <span class="n">accession</span> <span class="ow">in</span> <span class="n">accessions</span><span class="p">]</span>
+        <span class="n">query</span> <span class="o">=</span> <span class="s2">" OR "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">UNIPROT_SECONDARY_ACCESSION_FIELD</span><span class="si">}</span><span class="s2">:</span><span class="si">{</span><span class="n">query_accession</span><span class="si">}</span><span class="s2">"</span>
+            <span class="k">for</span> <span class="n">query_accession</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">query_accessions</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">entries</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_search_entries</span><span class="p">(</span><span class="n">query</span><span class="p">,</span> <span class="n">accessions</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">entries</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="n">entries_by_secondary_accession</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">entries</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">secondary_accession</span> <span class="ow">in</span> <span class="n">entry_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">)[</span><span class="mi">1</span><span class="p">:]:</span>
+                <span class="n">entries_by_secondary_accession</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">secondary_accession</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+
+        <span class="n">found</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">accession</span><span class="p">,</span> <span class="n">query_accession</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">accessions</span><span class="p">,</span> <span class="n">query_accessions</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+            <span class="n">listing_entries</span> <span class="o">=</span> <span class="n">entries_by_secondary_accession</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">query_accession</span><span class="p">,</span> <span class="p">[])</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">listing_entries</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_store_entry</span><span class="p">(</span><span class="n">accession</span><span class="p">,</span> <span class="n">listing_entries</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">result</span><span class="p">)</span>
+                <span class="n">found</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="n">listing_entries</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+                <span class="n">primary_accessions</span> <span class="o">=</span> <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">entry_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">listing_entries</span><span class="p">)</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                    <span class="s2">"</span><span class="si">%s</span><span class="s2"> was split into </span><span class="si">%d</span><span class="s2"> UniProt entries (</span><span class="si">%s</span><span class="s2">), so it can't be resolved to one"</span><span class="p">,</span>
+                    <span class="n">accession</span><span class="p">,</span>
+                    <span class="nb">len</span><span class="p">(</span><span class="n">listing_entries</span><span class="p">),</span>
+                    <span class="n">primary_accessions</span><span class="p">,</span>
+                <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">found</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span>
+                <span class="s2">"Found </span><span class="si">%d</span><span class="s2"> of </span><span class="si">%d</span><span class="s2"> accession(s) as secondary accessions of other UniProt entries"</span><span class="p">,</span> <span class="n">found</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">accessions</span><span class="p">)</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_search_entries</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">query</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">accessions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">result</span><span class="p">:</span> <span class="n">UniprotFetchResult</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Run a UniProt search and return the entries from every page of results.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        query : str</span>
+<span class="sd">            UniProt query, e.g. ``"sec_acc:B4DY49 OR sec_acc:Q13128"``.</span>
+<span class="sd">        accessions : sequence of str</span>
+<span class="sd">            The accessions the search is for, marked as failed if it fails.</span>
+<span class="sd">        result : UniprotFetchResult</span>
+<span class="sd">            Collects failures.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of Element or None</span>
+<span class="sd">            Every ``&lt;entry&gt;`` found, or None if any page couldn't be retrieved.</span>
+<span class="sd">        """</span>
+        <span class="n">url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">UNIPROT_SEARCH_URL</span>
+        <span class="n">params</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"query"</span><span class="p">:</span> <span class="n">query</span><span class="p">,</span> <span class="s2">"format"</span><span class="p">:</span> <span class="s2">"xml"</span><span class="p">,</span> <span class="s2">"size"</span><span class="p">:</span> <span class="nb">str</span><span class="p">(</span><span class="n">UNIPROT_SEARCH_PAGE_SIZE</span><span class="p">)}</span>
+        <span class="n">visited_urls</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">entries</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="k">while</span> <span class="n">url</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">url</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">visited_urls</span><span class="p">:</span>
+            <span class="n">visited_urls</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">http</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">UNIPROT</span><span class="p">,</span> <span class="s2">"GET"</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="n">params</span><span class="o">=</span><span class="n">params</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">NetworkError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Couldn't search UniProt for </span><span class="si">%d</span><span class="s2"> secondary accession(s): </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">accessions</span><span class="p">),</span> <span class="n">error</span><span class="p">)</span>
+                <span class="n">result</span><span class="o">.</span><span class="n">failed</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">accessions</span><span class="p">)</span>
+                <span class="k">return</span> <span class="kc">None</span>
+
+            <span class="n">page</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_entries_from_reply</span><span class="p">(</span><span class="n">response</span><span class="p">,</span> <span class="n">accessions</span><span class="p">,</span> <span class="n">result</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">page</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">return</span> <span class="kc">None</span>
+            <span class="n">entries</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">page</span><span class="p">)</span>
+
+            <span class="c1"># each page links to the next one, and the link carries the query</span>
+            <span class="n">url</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">links</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next"</span><span class="p">,</span> <span class="p">{})</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"url"</span><span class="p">)</span>
+            <span class="n">params</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">entries</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_entries_from_reply</span><span class="p">(</span>
+        <span class="n">response</span><span class="p">:</span> <span class="n">requests</span><span class="o">.</span><span class="n">Response</span><span class="p">,</span> <span class="n">accessions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">result</span><span class="p">:</span> <span class="n">UniprotFetchResult</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Read the entries out of a UniProt XML reply.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        response : requests.Response</span>
+<span class="sd">            The reply.</span>
+<span class="sd">        accessions : sequence of str</span>
+<span class="sd">            The accessions it's for, marked as failed if it can't be used.</span>
+<span class="sd">        result : UniprotFetchResult</span>
+<span class="sd">            Collects failures.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of Element or None</span>
+<span class="sd">            The ``&lt;entry&gt;`` elements, or None if the reply wasn't HTTP 200 or</span>
+<span class="sd">            wasn't readable XML.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">!=</span> <span class="n">requests</span><span class="o">.</span><span class="n">codes</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">"UniProt returned HTTP </span><span class="si">%d</span><span class="s2"> for </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">accessions</span><span class="p">),</span> <span class="n">response</span><span class="o">.</span><span class="n">text</span><span class="p">[:</span><span class="mi">200</span><span class="p">]</span>
+            <span class="p">)</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">failed</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">accessions</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">root</span> <span class="o">=</span> <span class="n">ET</span><span class="o">.</span><span class="n">fromstring</span><span class="p">(</span><span class="n">response</span><span class="o">.</span><span class="n">content</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">ET</span><span class="o">.</span><span class="n">ParseError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"UniProt returned unreadable XML for </span><span class="si">%d</span><span class="s2"> entries: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">accessions</span><span class="p">),</span> <span class="n">error</span><span class="p">)</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">failed</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">accessions</span><span class="p">)</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">root</span><span class="o">.</span><span class="n">findall</span><span class="p">(</span><span class="s2">"u:entry"</span><span class="p">,</span> <span class="n">NS</span><span class="p">)</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_store_entry</span><span class="p">(</span><span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">entry</span><span class="p">:</span> <span class="n">ET</span><span class="o">.</span><span class="n">Element</span><span class="p">,</span> <span class="n">result</span><span class="p">:</span> <span class="n">UniprotFetchResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Parse an entry into a record for ``accession``, or mark it failed if it can't be parsed.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        accession : str</span>
+<span class="sd">            The requested accession (the record is stored under it).</span>
+<span class="sd">        entry : Element</span>
+<span class="sd">            Its ``&lt;entry&gt;`` element.</span>
+<span class="sd">        result : UniprotFetchResult</span>
+<span class="sd">            Collects the record or the failure.</span>
+<span class="sd">        """</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">records</span><span class="p">[</span><span class="n">accession</span><span class="p">]</span> <span class="o">=</span> <span class="n">parse_uniprot_entry</span><span class="p">(</span><span class="n">accession</span><span class="p">,</span> <span class="n">entry</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">UniprotAPIException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Skipping UniProt entry for </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">accession</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">failed</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span>
+
+<div class="viewcode-block" id="UniprotAPI.fetch_pfam_domains">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.UniprotAPI.fetch_pfam_domains">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">fetch_pfam_domains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">ProteinObject</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]:</span>
+<span class="w">        </span><span class="sd">"""Fetch Pfam domain coordinates for a UniProt record from InterPro.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        record : ProteinObject</span>
+<span class="sd">            A UniProt-derived record.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of dict</span>
+<span class="sd">            Domains sorted by start position (empty if InterPro has none).</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        NetworkError</span>
+<span class="sd">            If InterPro can't be reached or answers unexpectedly.</span>
+<span class="sd">        """</span>
+        <span class="c1"># query by the entry's primary accession: the record may have been</span>
+        <span class="c1"># requested under a secondary accession or an isoform ID</span>
+        <span class="n">accession</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">uniprot_accession</span> <span class="ow">or</span> <span class="n">uniprot_query_accession</span><span class="p">(</span><span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">accession</span><span class="p">))</span>
+        <span class="n">url</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="n">INTERPRO_PFAM_URL_TEMPLATE</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">accession</span><span class="o">=</span><span class="n">accession</span><span class="p">)</span>
+        <span class="n">visited_urls</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">domains</span> <span class="o">=</span> <span class="p">[]</span>
+
+        <span class="c1"># InterPro pages its results; follow "next" links until they run out</span>
+        <span class="k">while</span> <span class="n">url</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">url</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">visited_urls</span><span class="p">:</span>
+            <span class="n">visited_urls</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">url</span><span class="p">)</span>
+            <span class="n">response</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">http</span><span class="o">.</span><span class="n">request</span><span class="p">(</span><span class="n">INTERPRO</span><span class="p">,</span> <span class="s2">"GET"</span><span class="p">,</span> <span class="n">url</span><span class="p">)</span>
+
+            <span class="c1"># 204 means InterPro has no Pfam matches for this protein</span>
+            <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">==</span> <span class="n">requests</span><span class="o">.</span><span class="n">codes</span><span class="o">.</span><span class="n">no_content</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="k">if</span> <span class="n">response</span><span class="o">.</span><span class="n">status_code</span> <span class="o">!=</span> <span class="n">requests</span><span class="o">.</span><span class="n">codes</span><span class="o">.</span><span class="n">ok</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="n">NetworkError</span><span class="p">(</span>
+                    <span class="sa">f</span><span class="s2">"InterPro returned HTTP </span><span class="si">{</span><span class="n">response</span><span class="o">.</span><span class="n">status_code</span><span class="si">}</span><span class="s2"> for </span><span class="si">{</span><span class="n">accession</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">response</span><span class="o">.</span><span class="n">text</span><span class="p">[:</span><span class="mi">200</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+                    <span class="n">response</span><span class="o">.</span><span class="n">status_code</span><span class="p">,</span>
+                <span class="p">)</span>
+
+            <span class="n">payload</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">json</span><span class="p">()</span>
+            <span class="n">domains</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">parse_interpro_pfam_domains</span><span class="p">(</span><span class="n">payload</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">record</span><span class="o">.</span><span class="n">accession</span><span class="p">),</span> <span class="n">record</span><span class="o">.</span><span class="n">pfam_short_names</span><span class="p">))</span>
+            <span class="n">url</span> <span class="o">=</span> <span class="n">payload</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"next"</span><span class="p">)</span>
+
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">domains</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">domain</span><span class="p">:</span> <span class="p">(</span><span class="n">domain</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">domain</span><span class="p">[</span><span class="s2">"stop"</span><span class="p">]))</span></div>
+
+
+<div class="viewcode-block" id="UniprotAPI.load_domains">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.UniprotAPI.load_domains">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load_domains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">ProteinObject</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fill in a UniProt record's domains if they haven't been fetched yet.</span>
+
+<span class="sd">        On failure the domains stay unfetched (and ``get_domains()`` returns</span>
+<span class="sd">        None), so a later call can try again.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        record : ProteinObject</span>
+<span class="sd">            Record to update in place.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">record</span><span class="o">.</span><span class="n">domains_pending</span><span class="p">:</span>
+            <span class="k">return</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">record</span><span class="o">.</span><span class="n">domains</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fetch_pfam_domains</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+        <span class="k">except</span> <span class="p">(</span><span class="n">NetworkError</span><span class="p">,</span> <span class="ne">ValueError</span><span class="p">,</span> <span class="ne">KeyError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Couldn't get Pfam domains for </span><span class="si">%s</span><span class="s2"> from InterPro: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">record</span><span class="o">.</span><span class="n">accession</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">domains_pending</span> <span class="o">=</span> <span class="kc">False</span></div>
+
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Methods kept for code written against geeneus &lt;= 0.1.9</span>
+
+<div class="viewcode-block" id="UniprotAPI.getProteinObjectFromUniProt">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.UniprotAPI.getProteinObjectFromUniProt">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">getProteinObjectFromUniProt</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">datastore</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ProteinObject</span><span class="p">]</span> <span class="o">|</span> <span class="nb">int</span><span class="p">,</span> <span class="n">accessionID</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProteinObject</span> <span class="o">|</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fetch one UniProt record (including its domains).</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        datastore : dict or int</span>
+<span class="sd">            If a dictionary, the record is stored in it under ``accessionID``</span>
+<span class="sd">            and nothing is returned. If ``-1``, the record is returned.</span>
+<span class="sd">        accessionID : str</span>
+<span class="sd">            UniProt accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        ProteinObject, int or None</span>
+<span class="sd">            With ``datastore=-1``: the record, or -1 on failure. Otherwise</span>
+<span class="sd">            None.</span>
+<span class="sd">        """</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">fetch_records</span><span class="p">([</span><span class="n">accessionID</span><span class="p">])</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">accessionID</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">load_domains</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">datastore</span><span class="p">,</span> <span class="nb">int</span><span class="p">):</span>
+            <span class="k">return</span> <span class="n">record</span> <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span>
+        <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">datastore</span><span class="p">[</span><span class="n">accessionID</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+        <span class="k">return</span> <span class="kc">None</span></div>
+
+
+<div class="viewcode-block" id="UniprotAPI.batchFetch">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.UniprotAPI.UniprotAPI.batchFetch">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">batchFetch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">IDLIST</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">datastore</span><span class="p">:</span> <span class="n">MutableMapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ProteinObject</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fetch several UniProt records into a datastore dictionary.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        IDLIST : sequence of str</span>
+<span class="sd">            UniProt accessions.</span>
+<span class="sd">        datastore : dict</span>
+<span class="sd">            Records are stored here under their requested accession.</span>
+<span class="sd">        """</span>
+        <span class="n">datastore</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">fetch_records</span><span class="p">(</span><span class="n">IDLIST</span><span class="p">)</span><span class="o">.</span><span class="n">records</span><span class="p">)</span></div>
+</div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

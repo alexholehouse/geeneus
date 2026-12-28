@@ -1,0 +1,195 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How it works &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Quirks and known limitations" href="quirks.html" />
+    <link rel="prev" title="Rate limits, retries and API keys" href="servers.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">How it works</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#working-out-what-you-asked-for">1. Working out what you asked for</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#checking-the-cache">2. Checking the cache</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#deciding-where-to-look">3. Deciding where to look</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#fetching-from-ncbi">4. Fetching from NCBI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#fetching-from-uniprot">5. Fetching from UniProt</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#parsing">6. Parsing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#domains-on-demand">7. Domains on demand</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#gene-loci-on-demand">8. Gene loci on demand</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#every-request-every-time">Every request, every time</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">How it works</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/guide/how_it_works.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="how-it-works">
+<h1>How it works<a class="headerlink" href="#how-it-works" title="Link to this heading"></a></h1>
+<p>You don’t need any of this to use geeneus, but if you’re curious (or something’s behaving oddly) here’s what happens between you asking for a record and getting an answer.</p>
+<section id="working-out-what-you-asked-for">
+<h2>1. Working out what you asked for<a class="headerlink" href="#working-out-what-you-asked-for" title="Link to this heading"></a></h2>
+<p>The accession is upper-cased and classified by its format (see <a class="reference internal" href="accessions.html"><span class="doc">Accessions and where they’re looked up</span></a>). Anything that doesn’t match a known format, or is an IPI accession, stops here: you get <code class="docutils literal notranslate"><span class="pre">None</span></code> and a warning, and no server ever hears about it.</p>
+<p>Two kinds of accession get translated before anything else:</p>
+<ul class="simple">
+<li><p><strong>PDB IDs</strong> are translated into the matching protein’s GI. A batch sends all its PDB chains (like <code class="docutils literal notranslate"><span class="pre">2YMB_A</span></code>) to NCBI’s esummary together, up to 200 per request. A single lookup, or a bare entry ID like <code class="docutils literal notranslate"><span class="pre">2YMB</span></code>, goes to NCBI’s esearch instead. Translations are cached, so each PDB ID is only looked up once.</p></li>
+<li><p><strong>UniProt isoform IDs</strong> (<code class="docutils literal notranslate"><span class="pre">P42685-2</span></code>) are trimmed to the canonical accession, so they share its record.</p></li>
+</ul>
+<p>The result is the key the record is stored under in the datastore.</p>
+</section>
+<section id="checking-the-cache">
+<h2>2. Checking the cache<a class="headerlink" href="#checking-the-cache" title="Link to this heading"></a></h2>
+<p>If the datastore already has a record for that key (and caching is on), you get your answer straight away.</p>
+</section>
+<section id="deciding-where-to-look">
+<h2>3. Deciding where to look<a class="headerlink" href="#deciding-where-to-look" title="Link to this heading"></a></h2>
+<p>Records that aren’t cached yet are fetched together, as one group for a batch function or a group of one for a single lookup:</p>
+<ul class="simple">
+<li><p>UniProt accessions NCBI doesn’t mirror (type 7) go straight to UniProt, as long as <code class="docutils literal notranslate"><span class="pre">uniprotShortcut</span></code> is on.</p></li>
+<li><p>Everything else goes to NCBI first.</p></li>
+</ul>
+</section>
+<section id="fetching-from-ncbi">
+<h2>4. Fetching from NCBI<a class="headerlink" href="#fetching-from-ncbi" title="Link to this heading"></a></h2>
+<p>NCBI accessions are sent to efetch in POST requests of up to 200 IDs each. NCBI’s reply doesn’t line up with the request, though. It leaves out IDs it doesn’t know, repeats records for repeated IDs, and answers HTTP 400 when it can’t find <em>anything</em> in a request. So geeneus never matches records by their position in the reply. Instead, each record is indexed under every identifier it carries (accession, accession.version, GI and so on) and each requested ID is looked up in that index. If two versions of a record turn up, an unversioned request gets the newest.</p>
+<p>Anything NCBI couldn’t supply is noted. A UniProt accession goes on to step 5, and anything else is stored as “doesn’t exist” (or “error”, if the request itself failed).</p>
+</section>
+<section id="fetching-from-uniprot">
+<h2>5. Fetching from UniProt<a class="headerlink" href="#fetching-from-uniprot" title="Link to this heading"></a></h2>
+<p>UniProt accessions (shortcut ones from step 3 plus any NCBI couldn’t supply) are fetched from UniProt’s <code class="docutils literal notranslate"><span class="pre">/uniprotkb/accessions</span></code> endpoint, 100 at a time. UniProt also leaves out entries it doesn’t have, so entries are matched back by their primary accession. UniProt rejects a whole request if any accession in it is malformed, so a rejected request is split in half and each half retried, which isolates the bad one.</p>
+<p>That endpoint only knows primary accessions, though, and old accessions get merged into newer entries all the time (<code class="docutils literal notranslate"><span class="pre">B4DY49</span></code> is now part of <code class="docutils literal notranslate"><span class="pre">P42685</span></code>, for example). So anything still missing is looked for with one more search, which finds every entry listing those accessions as secondary (up to 100 accessions per search). An accession listed by exactly one entry gets that entry’s record. Occasionally an entry gets split up (ubiquitin’s old <code class="docutils literal notranslate"><span class="pre">P62988</span></code> became four entries), so its accession is listed by several. There’s no single right answer for those, so they’re treated as missing, with a warning.</p>
+</section>
+<section id="parsing">
+<h2>6. Parsing<a class="headerlink" href="#parsing" title="Link to this heading"></a></h2>
+<p>NCBI’s GenPept XML is parsed with Biopython’s <code class="docutils literal notranslate"><span class="pre">Bio.Entrez</span></code>, and UniProt’s XML with Python’s own ElementTree. Both end up in the same record format, so every function behaves the same whichever database a record came from:</p>
+<ul class="simple">
+<li><p><strong>Variants</strong> come from NCBI’s variant regions or UniProt’s sequence-variant features, and are classified the same way (see <a class="reference internal" href="records.html"><span class="doc">What’s in a record</span></a>).</p></li>
+<li><p><strong>Isoforms</strong> are rebuilt locally. Each splice annotation has an ID (<code class="docutils literal notranslate"><span class="pre">VSP_...</span></code>) and each isoform lists the IDs that make it, so geeneus applies exactly those edits to the canonical sequence, checking that each one fits (in range, not overlapping, and matching the residues it says it replaces). Isoforms that don’t fit are skipped with a warning.</p></li>
+<li><p><strong>Domains</strong> come from NCBI’s Pfam annotations. UniProt records don’t carry domain coordinates, so for those it’s left until you ask (step 7).</p></li>
+</ul>
+</section>
+<section id="domains-on-demand">
+<h2>7. Domains on demand<a class="headerlink" href="#domains-on-demand" title="Link to this heading"></a></h2>
+<p>The first time you ask for a UniProt-derived record’s domains, geeneus asks InterPro for its Pfam matches (following InterPro’s pages of results if there are lots) and labels them with the short Pfam names from the UniProt entry. The answer’s cached on the record, so you only ever pay for that request once.</p>
+</section>
+<section id="gene-loci-on-demand">
+<h2>8. Gene loci on demand<a class="headerlink" href="#gene-loci-on-demand" title="Link to this heading"></a></h2>
+<p>Neither database’s protein records say where the gene is in the genome, so the first time you ask for a gene locus, geeneus sends the record’s GeneID to NCBI Gene’s esummary. A batch sends all its GeneIDs together, up to 200 per request. NCBI Gene gives coordinates 0-based and back to front for minus-strand genes, so geeneus converts them to 1-based, inclusive coordinates plus a strand. Loci are cached by GeneID rather than on each record, so a gene’s isoforms share one lookup.</p>
+</section>
+<section id="every-request-every-time">
+<h2>Every request, every time<a class="headerlink" href="#every-request-every-time" title="Link to this heading"></a></h2>
+<p>All of the requests above go through the same HTTP client. Before each attempt it waits for a slot from that server’s rate limiter, which is shared by the whole process. Then it sends the request with a timeout, and retries anything temporary with exponential backoff (see <a class="reference internal" href="servers.html"><span class="doc">Rate limits, retries and API keys</span></a>). A cut-off NCBI reply that won’t parse counts as temporary too, so it gets retried as well.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="servers.html" class="btn btn-neutral float-left" title="Rate limits, retries and API keys" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="quirks.html" class="btn btn-neutral float-right" title="Quirks and known limitations" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

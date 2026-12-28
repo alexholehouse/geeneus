@@ -1,0 +1,262 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Changelog &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=37f418d5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="prev" title="Working on geeneus" href="development.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="development.html">Working on geeneus</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Changelog</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/changelog.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="changelog">
+<h1>Changelog<a class="headerlink" href="#changelog" title="Link to this heading"></a></h1>
+<p>The full history, oldest first, straight from <code class="docutils literal notranslate"><span class="pre">CHANGES.txt</span></code>. Entries mark fixes and changes in behaviour with <code class="docutils literal notranslate"><span class="pre">(*)</span></code> and new features or improvements with <code class="docutils literal notranslate"><span class="pre">(+)</span></code>.</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>lv0.1.0, 10/28/2012 -- Initial release with protein record support focus
+
+v0.1.2, 10/28/2012 -- Update, addition of tests and some bug fixes. Will be "stable" alpha for a while (unless any other bugs crop up)
+
+v0.1.3, 12/10/2012 -- Major overhaul. Added significant extra functionality to Proteome functions including the ability to get domains, get isoform sequences, taxonomy, species, gene name and other accession numbers. Additionally, added UniProt fall back, such that if an accession number is a UniProt or SwissProt accession and NCBI lookup fails, it now falls back to UniProt servers. This is all 100% transparent to the user, essentially providing an identical API to NCBI or Uniprot. Future versions will allow explicit access to one or both of these.
+
+v0.1.4, 12/17/2012 -- Improved handling of isoform names, fixed bug in how mutation data is accessed, changed how isoforms are reported, meaning you now get both the isoform ID and the name
+
+v0.1.5, 12/18/2012 -- Added in the ability to support "-" isoform accessions. Will still return the reference protein sequence and details, but at least doesn't reject them as badly formatted. Additionally improved the get_other_accessions() process. Previously, some of the version numbers were being truncated (e.g. Q12345.3 -&gt; Q12345). Now no version number truncation takes place. Corrected tests to work with new isoform format. 
+
+V0.1.6, 1/7/2013 -- One of the more major user-facing changes, the 0.1.6 update changes a number of things which could break code. This is bad, but it seemed wise to nip these issues in the bud now before 0.2. These changes are detailed as follows;
+
+(*) All returned dictionary keys now use all lower case. This was previously the case for "Domain" dictionaries, but for Variant dictionaries keys were things like, "Location" or "Mutant". Now all dictionaries use lower case words for consistency, both internally and with general Python standards. This may break code :-(
+
+(*) Mutation types have changed. Up until 0.1.6 we only returned "Single" mutation types, but the approach for parsing these was flawed in a number of places, and ignored anything other than straight X-&gt;Y mutations. Mutations now support the full range of different mutation types and are one of several possible types. 
+    "Deletion" represent regions or amino acids which are missing (e.g. AGDDT -&gt; -)
+    "Deletion &amp; substitution" represents the situation where the mutant is shorter and but other amino acids are added (e.g. AGH -&gt; AK)
+    "Insertion" represent situations where the mutated version is longer than the original but the original is still present (e.g A -&gt; AKL)
+    "Insertion &amp; substitution" represent situations where the mutated version is longer than the original and we lose the original (e.g. A -&gt; GKL)
+
+    "Substitution" mutations occur when the original and mutant sequences are the same length. 
+    Within substitution we have 
+        "Substitution (single)"
+        "Substitution (double)"
+        "Substitution (&lt;X&gt;)" where &lt;X&gt; is the length of the exchange and is a value &gt; 2
+
+(*) Batch return lists are now read only and case insensitive for their key. To maintain internal database consistency, geeneus casts all accessions to upper case. The problem is that if you pass a string of IDs, some of which are lower case, and then try and read the output dictionary with those lower case IDs it would previously give a key error because key matching is case sensitive. Accessions are by definition case insensitive, so this is not something which we need to maintain for semantic purposes. To get around this it now returns a custom dictionary type which provides case insensitivity as well as read-only properties. It still has all your favorite dictionary methods, so you get the best of both worlds. In the next release I plan to migrate all returned dictionaries (e.g. complex type returns) to this type of dictionary.
+
+(*) All amino acid sequences (isoforms and main sequences) and now guaranteed to be lower case. For some slightly worrying reason this wasn't necessarily the case before.
+
+(*) Error or failed lookups now return None type instead of empty strings or empty lists. This removes any ambiguity, and in hindsite should have been clear from the start. 
+
+(*) Exists vs. error. If both are false we can retrieve the XML, if error is true all methods return None
+
+(*) Instead of "Swissprot" or "Uniprot" as an accession type, both now return "UniProtKB/Swiss-Prot" (although NCBI supported have exitcode 2 and non have exit code 7). This reflects the fact that the two databases are basically the same, and there doesn't seem to be a way to determine which is which from accession alone.
+
+(+) Uniprot shortcutting! MASSIVE improvement in lookuptimes for large numbers of heterogeneous sequences. uniprotShortcut is a boolean parameter set in the ProteinManager object, which by default is true. If false, behavior is as in previous versions of geeneus (e.g. we try NCBI first, if that fails fall back to UniProt servers *iff* that accession is a UniProt. HOWEVER, if set to TRUE we filter the input (both batch or individual) and if the accession is a UniProtKB/Swiss-Prot which NCBI may not support we default DIRECTLY to the UniProt servers. For batch requests especially, this has lead to an *ENORMOUS* speed up where lots of non-NCBI supported records exist (e.g. 2-3x amortized speedup). Number of database misses has dropped hugely. Big improvement all round (and, as always, the user has no knowledge of what is going on)
+
+(+) You can now get the record version (unversioned records return '1' as their version)
+
+(+) You can now get the database origin of the record (NCBI or UniProt)
+
+V0.1.7, 2/2/2013
+Minor update
+
+(*) Bug correction to add robustness to gene_name extraction for NCBI
+
+(*) Correct other_accesion(ID) function such that now only Geenues valid accessions only
+
+(*) Bug fix for get_creation_date() method which had accidentally been broken in 0.1.6
+
+(*) Some minor refactoring
+
+(+) Added get_host(ID) functionality to get viral host species
+
+(+) Added additional tests
+
+v 0.1.8 7/20/2014
+Minor update
+
+(+) Added the ability to load and save your data store
+
+(*) Update to improve robustness when the two methods of isoform name parsing don't match ('salvage')
+
+(*) Update to improve robustness on isoform parsing by dealing which chumps who have replacement isoforms using '&gt;' instead of '-&gt;' [NOTE this only kicks in IF normal methods fail]
+
+v 0.1.9 6/21/2015
+Minor update
+
+(+) Changed the way XML records missing information are handled. Previously these would raise an exception. However, based on use-case discussion it seems that this yeilds an inconsistent experience, given other errors just lead to the offending record being skipped. In light of this, XML records missing data are now also skipped, *but* a prominent and specific warning message is printed. This is unlikely to break anything - i.e. previous we raised an exception in response to a (rare) use case, now we don't, but if code which uses geeneus includes the parsing of those exceptions this could be a problem, inasmuch as those accessions wil never be presented as exceptions.
+
+
+(*) Updated the tests to remove records which had been updated/removed
+
+(*) Added a few comments to improve code clarity
+
+(*) Updated copyright to 2012-2015 (from 2012 only)
+
+(*) Updated the documentation to recommend virtualenv, describe how to upgrade geeneus, and make reference to the new XML behaviour 
+
+
+
+v 0.2.0 12/27/2026
+Major update - Python 3 modernisation, bug fixes and much better server etiquette
+
+(*) Requires Python 3.11 or newer (tested on 3.11 to 3.15). Packaging moved from setup.py (distutils, which Python 3.12 removed) to pyproject.toml, and the version now lives in geeneus/_version.py only. The distribution name is now lower case ('geeneus'), which PyPI treats as the same project. The package metadata now states the license as GPL-2.0-or-later.
+
+(*) Rate limits are now enforced per server across the whole process, rather than per manager object, so several managers or threads can't multiply the request rate. NCBI stays ~10% under 3 requests/s (10/s with the new api_key argument to ProteinManager); UniProt and InterPro are capped at 5/s.
+
+(+) Transient failures (timeouts, connection errors, HTTP 408/429/5xx) are retried with exponential backoff, honouring Retry-After. Requests have proper connect/read timeouts (replacing SIGALRM, which only worked on the main thread on Unix). The default retry count is now 3.
+
+(+) Batch lookups send up to 200 IDs per NCBI request and 100 per UniProt request, and match records back by their identifiers instead of their position. Previously a single unknown ID in a batch shifted every record after it (UniProt) or triggered a cascade of binary-split re-requests (NCBI). Batch functions also now fetch only once when cache=False (they used to re-download every record), and every getter can be batched.
+
+(+) UniProt accessions NCBI doesn't recognise now always fall back to UniProt. NCBI answers some unknown IDs with an empty reply rather than an error, and 0.1.x only fell back on errors.
+
+(*) Unknown accessions are recorded as missing (exists() False, error() False) however they're looked up. NCBI answers a request where nothing can be retrieved (e.g. a single unknown ID) with HTTP 400, which 0.1.x counted as an error.
+
+(+) UniProt support rewritten for the current REST API (rest.uniprot.org); the old www.uniprot.org endpoints are gone. Isoform sequences are rebuilt locally from the entry's splice annotations (no extra requests), and Pfam domains now come from InterPro (Pfam's site was retired), fetched only when get_domains() is called.
+
+(+) Isoforms are rebuilt by matching each isoform's VSP splice-event IDs, replacing the name-parsing approach (and its 'salvage' fallbacks). Isoforms whose annotation doesn't fit the sequence are skipped with a warning rather than returned wrong. Verified against UniProt's own isoform sequences: 208 of 208 match on both the NCBI and UniProt paths.
+
+(+) Accession support widened: WP_ RefSeq IDs, 10-character UniProt accessions (e.g. A0A023GPI8), 3+7 GenBank/EMBL/DDBJ protein IDs and GI|-prefixed GIs. Accession patterns now have to match the whole ID: previously anything that merely started like one was accepted (e.g. 'NP_' followed by anything counted as RefSeq, and anything starting with 'GI' as a GI).
+
+(*) Messages go through Python's logging module (logger "geeneus") instead of print, and importing geeneus no longer prints the version.
+
+(*) Fixed UniProt-derived records so they match NCBI-derived ones: other_accessions are (type, accession) pairs (they were reversed), taxonomy is lower case, domain start/stop are integers, and "Insertion &amp; substitution" is spelled the same way.
+
+(*) Deletion variants now record the full deleted segment as "original" (previously only the first residue).
+
+(*) Fixed error(), exists() and has_key() on ProteinManager (crashed under Python 3), get_protein_sequence_length() on missing records, and save/load of the datastore (now binary pickle; load_datastore() added, load_datatore() kept as an alias). Only load datastores you created: unpickling can run arbitrary code.
+
+(*) Records with missing qualifiers (e.g. a feature with no note) no longer get rejected wholesale, and gene names are no longer matched by substring (e.g. 'gene_synonym').
+
+(*) GeneManager now raises NotImplementedError instead of failing obscurely; the unfinished gene backend (GeneObject, GeneParser, Parser, Utilities) was removed.
+
+(*) Tests ported to Python 3 and run with pytest. A new offline suite replays recorded server responses; the original live-server tests are marked 'network' (pytest -m network).
+
+(*) The repository now uses the standard src/ layout: the package lives in src/geeneus and the tests in tests/ (original live-server tests in tests/legacy). The tests are no longer installed as geeneus.test. Old release tarballs, build scripts and the stale deployment/ copy were removed.
+
+v 0.2.1 12/28/2026
+Gene loci, faster PDB lookups and merged UniProt accessions
+
+(+) New get_gene_locus() and batch_get_gene_locus() on ProteinManager say where a record's gene sits in the genome: its chromosome, cytogenetic band, and the 1-based start, stop and strand of each genomic location, looked up from NCBI Gene using the record's GeneID. A batch sends all its GeneIDs together (up to 200 per request), and loci are cached by GeneID so a gene's isoforms share one lookup (github issue 7).
+
+(+) PDB chain IDs (e.g. 1ABC_A) in a batch are now translated to NCBI accessions together, up to 200 per request, rather than with one request each (github issue 9). Bare PDB entry IDs (e.g. 1ABC) are still looked up one at a time.
+
+(*) Fixed UniProt lookups for old accessions that have since been merged into another entry (e.g. B4DY49, now part of P42685). These came back empty unless the new entry's accession happened to be in the same batch; they're now found with a search on UniProt's secondary accessions. An accession that was split across several entries (e.g. P62988) can't be resolved to one, so it's left missing with a warning.
+
+(*) The docs are now published at https://alexholehouse.github.io/geeneus/ and rebuilt on every push to master, and the package's homepage link points there (the repository was renamed from Geeneus to geeneus).
+
+(*) Fixed the legacy live tests: one hung forever retrying a retired UniProt API, and the rest had gone stale as records changed upstream.
+</pre></div>
+</div>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="development.html" class="btn btn-neutral float-left" title="Working on geeneus" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

@@ -1,0 +1,426 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>What’s in a record &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Looking up lots of proteins" href="batches.html" />
+    <link rel="prev" title="Accessions and where they’re looked up" href="accessions.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">What’s in a record</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#names-and-sequences">Names and sequences</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#genes">Genes</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#gene-loci">Gene loci</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#variants">Variants</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#domains">Domains</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#isoforms">Isoforms</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#other-accessions">Other accessions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#organism">Organism</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#record-details">Record details</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#when-there-s-no-record">When there’s no record</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">What’s in a record</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/guide/records.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="what-s-in-a-record">
+<h1>What’s in a record<a class="headerlink" href="#what-s-in-a-record" title="Link to this heading"></a></h1>
+<p>Every per-protein function on <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager" title="geeneus.Proteome.ProteinManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">ProteinManager</span></code></a> returns one piece of a record. This page walks through all of them and what their answers look like. Records from NCBI and UniProt come back in the same formats, so none of this depends on where a record came from (apart from a few <a class="reference internal" href="quirks.html"><span class="doc">Quirks and known limitations</span></a>).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">geeneus</span><span class="w"> </span><span class="kn">import</span> <span class="n">Proteome</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span> <span class="o">=</span> <span class="n">Proteome</span><span class="o">.</span><span class="n">ProteinManager</span><span class="p">(</span><span class="s2">"your.email@example.com"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Here’s the full list:</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 60.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Function</p></th>
+<th class="head"><p>Returns</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_protein_name</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_protein_sequence</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">str</span></code> (lower case)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_protein_sequence_length</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">int</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_gene_name</span></code>, <code class="docutils literal notranslate"><span class="pre">get_geneID</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">str</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if the record doesn’t say)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_gene_locus</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dict</span></code> (see <a class="reference internal" href="#gene-loci">Gene loci</a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_variants</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">list</span></code> of <code class="docutils literal notranslate"><span class="pre">dict</span></code> (see <a class="reference internal" href="#variants">Variants</a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_domains</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">list</span></code> of <code class="docutils literal notranslate"><span class="pre">dict</span></code> (see <a class="reference internal" href="#domains">Domains</a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_isoforms</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dict</span></code> of isoform ID to <code class="docutils literal notranslate"><span class="pre">[name,</span> <span class="pre">sequence]</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_other_accessions</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">list</span></code> of <code class="docutils literal notranslate"><span class="pre">(type,</span> <span class="pre">accession)</span></code> tuples</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_species</span></code>, <code class="docutils literal notranslate"><span class="pre">get_host</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_taxonomy</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">list</span></code> of <code class="docutils literal notranslate"><span class="pre">str</span></code>, root first</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_record_source</span></code>, <code class="docutils literal notranslate"><span class="pre">get_record_version</span></code>, <code class="docutils literal notranslate"><span class="pre">get_record_creation_date</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">str</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_raw_xml</span></code></p></td>
+<td><p>the raw record (see <a class="reference internal" href="#record-details">Record details</a>)</p></td>
+</tr>
+</tbody>
+</table>
+<p>Every one of these returns <code class="docutils literal notranslate"><span class="pre">None</span></code> if there’s no usable record (see <a class="reference internal" href="#when-there-s-no-record">When there’s no record</a>).</p>
+<section id="names-and-sequences">
+<h2>Names and sequences<a class="headerlink" href="#names-and-sequences" title="Link to this heading"></a></h2>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)[:</span><span class="mi">30</span><span class="p">]</span>
+<span class="go">'msnicqrlweylepylpclsteadkstvie'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence_length</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="go">505</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"NP_002736"</span><span class="p">)</span>
+<span class="go">'mitogen-activated protein kinase 1 [Homo sapiens]'</span>
+</pre></div>
+</div>
+<p>For the Swiss-Prot records NCBI mirrors, the name is everything after <code class="docutils literal notranslate"><span class="pre">RecName:</span> <span class="pre">Full=</span></code> in the record’s description, so it can run on into the alternative names:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="go">'Tyrosine-protein kinase FRK; AltName: Full=FYN-related kinase...'</span>
+</pre></div>
+</div>
+<p>Records fetched from UniProt give the recommended name on its own:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"A6NC57"</span><span class="p">)</span>
+<span class="go">'Ankyrin repeat domain-containing protein 62'</span>
+</pre></div>
+</div>
+</section>
+<section id="genes">
+<h2>Genes<a class="headerlink" href="#genes" title="Link to this heading"></a></h2>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_gene_name</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">),</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_geneID</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="go">('FRK', '2444')</span>
+</pre></div>
+</div>
+<p>The GeneID is NCBI’s <a class="reference external" href="https://www.ncbi.nlm.nih.gov/gene/">Gene</a> database ID. Both come back as an empty string (rather than <code class="docutils literal notranslate"><span class="pre">None</span></code>) if the record exists but doesn’t name a gene.</p>
+</section>
+<section id="gene-loci">
+<h2>Gene loci<a class="headerlink" href="#gene-loci" title="Link to this heading"></a></h2>
+<p><a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_gene_locus" title="geeneus.Proteome.ProteinManager.get_gene_locus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_gene_locus()</span></code></a> tells you where the protein’s gene sits in the genome:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">locus</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_gene_locus</span><span class="p">(</span><span class="s2">"NP_002736"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">locus</span><span class="p">[</span><span class="s2">"chromosome"</span><span class="p">],</span> <span class="n">locus</span><span class="p">[</span><span class="s2">"map_location"</span><span class="p">]</span>
+<span class="go">('22', '22q11.22')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">locus</span><span class="p">[</span><span class="s2">"locations"</span><span class="p">]</span>
+<span class="go">[{'chromosome': '22', 'accession': 'NC_000022.11', 'start': 21759657, 'stop': 21867680, 'strand': '-', 'exon_count': 9}]</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">map_location</span></code> is the cytogenetic band. <code class="docutils literal notranslate"><span class="pre">locations</span></code> has one dictionary for each place the gene’s annotated on the current reference assembly, with 1-based, inclusive coordinates (<code class="docutils literal notranslate"><span class="pre">start</span></code> is always the smaller one, whichever strand it’s on). That’s usually just one place, but genes in the pseudoautosomal regions have one on X and one on Y.</p>
+<p>Records don’t carry this themselves, so geeneus looks the record’s GeneID up in NCBI Gene. That’s one request the first time you ask about a gene, cached after that, and <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.batch_get_gene_locus" title="geeneus.Proteome.ProteinManager.batch_get_gene_locus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">batch_get_gene_locus()</span></code></a> looks up lots of genes together. Because it goes by GeneID, every isoform of a gene gets the same answer (and shares that one request), wherever its record came from:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_gene_locus</span><span class="p">(</span><span class="s2">"NP_002030"</span><span class="p">)</span> <span class="o">==</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_gene_locus</span><span class="p">(</span><span class="s2">"NP_997006"</span><span class="p">)</span>   <span class="c1"># two isoforms of GAB1</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<p>Records that don’t name a gene (lots of GenBank-only and viral proteins) give <code class="docutils literal notranslate"><span class="pre">None</span></code>:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_geneID</span><span class="p">(</span><span class="s2">"AAB29246"</span><span class="p">),</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_gene_locus</span><span class="p">(</span><span class="s2">"AAB29246"</span><span class="p">)</span>
+<span class="go">('', None)</span>
+</pre></div>
+</div>
+<p>You’ll also get <code class="docutils literal notranslate"><span class="pre">None</span></code> and a warning if NCBI Gene can’t be reached, and asking again later will retry. Loci aren’t saved with <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.save_datastore" title="geeneus.Proteome.ProteinManager.save_datastore"><code class="xref py py-meth docutils literal notranslate"><span class="pre">save_datastore()</span></code></a>.</p>
+</section>
+<section id="variants">
+<h2>Variants<a class="headerlink" href="#variants" title="Link to this heading"></a></h2>
+<p><a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_variants" title="geeneus.Proteome.ProteinManager.get_variants"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_variants()</span></code></a> gives a list of dictionaries, one per annotated sequence variant:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">variants</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_variants</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">len</span><span class="p">(</span><span class="n">variants</span><span class="p">)</span>
+<span class="go">3</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">first</span> <span class="o">=</span> <span class="n">variants</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">first</span><span class="p">[</span><span class="s2">"location"</span><span class="p">],</span> <span class="n">first</span><span class="p">[</span><span class="s2">"original"</span><span class="p">],</span> <span class="n">first</span><span class="p">[</span><span class="s2">"mutant"</span><span class="p">],</span> <span class="n">first</span><span class="p">[</span><span class="s2">"type"</span><span class="p">]</span>
+<span class="go">(100, 'I', 'V', 'Substitution (single)')</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">first</span><span class="p">[</span><span class="s2">"variant"</span><span class="p">]</span>
+<span class="go">'I -&gt; V'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">first</span><span class="p">[</span><span class="s2">"notes"</span><span class="p">]</span>
+<span class="go">'(in dbSNP:rs34704018)...'</span>
+</pre></div>
+</div>
+<p>The keys are:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">location</span></code></dt><dd><p>1-based position of the first changed residue.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">original</span></code></dt><dd><p>The original residue(s), upper case. For a deletion this is the <em>whole</em> deleted segment.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">mutant</span></code></dt><dd><p>The replacement residue(s), or <code class="docutils literal notranslate"><span class="pre">&quot;-&quot;</span></code> for a deletion.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">type</span></code></dt><dd><p>One of:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;Substitution</span> <span class="pre">(single)&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Substitution</span> <span class="pre">(double)&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;Substitution</span> <span class="pre">(N)&quot;</span></code> - same length swap (<code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">-&gt;</span> <span class="pre">V</span></code>, <code class="docutils literal notranslate"><span class="pre">AB</span> <span class="pre">-&gt;</span> <span class="pre">VW</span></code>, …)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;Deletion&quot;</span></code> - residues are missing (<code class="docutils literal notranslate"><span class="pre">AGDDT</span> <span class="pre">-&gt;</span> <span class="pre">-</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;Insertion&quot;</span></code> - the mutant is longer and still contains the original (<code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">-&gt;</span> <span class="pre">AKL</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;Insertion</span> <span class="pre">&amp;</span> <span class="pre">substitution&quot;</span></code> - the mutant is longer and the original is gone (<code class="docutils literal notranslate"><span class="pre">A</span> <span class="pre">-&gt;</span> <span class="pre">GKL</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;Deletion</span> <span class="pre">&amp;</span> <span class="pre">substitution&quot;</span></code> - the mutant is shorter but adds residues (<code class="docutils literal notranslate"><span class="pre">AGH</span> <span class="pre">-&gt;</span> <span class="pre">AK</span></code>)</p></li>
+</ul>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">variant</span></code></dt><dd><p>A <code class="docutils literal notranslate"><span class="pre">&quot;Original</span> <span class="pre">-&gt;</span> <span class="pre">Mutant&quot;</span></code> summary (empty for deletions).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">notes</span></code></dt><dd><p>The record’s own annotation text. Its exact format depends on which database the record came from.</p>
+</dd>
+</dl>
+<p>If a variant lists several alternative residues at one position, you get one dictionary for each.</p>
+</section>
+<section id="domains">
+<h2>Domains<a class="headerlink" href="#domains" title="Link to this heading"></a></h2>
+<p><a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_domains" title="geeneus.Proteome.ProteinManager.get_domains"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_domains()</span></code></a> gives the protein’s <a class="reference external" href="https://www.ebi.ac.uk/interpro/entry/pfam/">Pfam</a> domains, sorted by position:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">domain</span> <span class="ow">in</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_domains</span><span class="p">(</span><span class="s2">"AAC53040"</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">domain</span><span class="p">[</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">domain</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">domain</span><span class="p">[</span><span class="s2">"stop"</span><span class="p">])</span>
+<span class="go">P53_TAD 6 30</span>
+<span class="go">P53_tetramer 319 357</span>
+</pre></div>
+</div>
+<p>Each dictionary has <code class="docutils literal notranslate"><span class="pre">start</span></code> and <code class="docutils literal notranslate"><span class="pre">stop</span></code> (1-based, inclusive), <code class="docutils literal notranslate"><span class="pre">label</span></code> (the Pfam family’s short name), <code class="docutils literal notranslate"><span class="pre">type</span></code> (always <code class="docutils literal notranslate"><span class="pre">&quot;pfam&quot;</span></code>) and <code class="docutils literal notranslate"><span class="pre">accession</span></code> (the protein the domain was annotated on).</p>
+<p>NCBI records carry their Pfam annotations with them. UniProt records don’t, so for those geeneus asks <a class="reference external" href="https://www.ebi.ac.uk/interpro/">InterPro</a> (which took over Pfam when the Pfam website was retired). That’s one extra request, made the first time you ask and cached after that:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_record_source</span><span class="p">(</span><span class="s2">"A6NC57"</span><span class="p">)</span>
+<span class="go">'UniProt'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="k">for</span> <span class="n">domain</span> <span class="ow">in</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_domains</span><span class="p">(</span><span class="s2">"A6NC57"</span><span class="p">):</span>
+<span class="gp">... </span>    <span class="nb">print</span><span class="p">(</span><span class="n">domain</span><span class="p">[</span><span class="s2">"label"</span><span class="p">],</span> <span class="n">domain</span><span class="p">[</span><span class="s2">"start"</span><span class="p">],</span> <span class="n">domain</span><span class="p">[</span><span class="s2">"stop"</span><span class="p">])</span>
+<span class="go">Ank_2 88 167</span>
+<span class="go">Ank_2 175 263</span>
+<span class="go">CCDC144C 487 905</span>
+</pre></div>
+</div>
+<p>If InterPro can’t be reached you get <code class="docutils literal notranslate"><span class="pre">None</span></code> and a warning, and asking again later will retry.</p>
+</section>
+<section id="isoforms">
+<h2>Isoforms<a class="headerlink" href="#isoforms" title="Link to this heading"></a></h2>
+<p><a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_isoforms" title="geeneus.Proteome.ProteinManager.get_isoforms"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_isoforms()</span></code></a> gives the protein’s alternative isoforms as a dictionary of isoform ID to <code class="docutils literal notranslate"><span class="pre">[name,</span> <span class="pre">sequence]</span></code>:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">isoforms</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_isoforms</span><span class="p">(</span><span class="s2">"Q9UQB8"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="nb">sorted</span><span class="p">(</span><span class="n">isoforms</span><span class="p">)</span>
+<span class="go">['Q9UQB8-2', 'Q9UQB8-3', 'Q9UQB8-4', 'Q9UQB8-5', 'Q9UQB8-6']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">name</span><span class="p">,</span> <span class="n">sequence</span> <span class="o">=</span> <span class="n">isoforms</span><span class="p">[</span><span class="s2">"Q9UQB8-2"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">name</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span>
+<span class="go">('2', 534)</span>
+</pre></div>
+</div>
+<p>The canonical isoform isn’t in there (that’s just <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_protein_sequence" title="geeneus.Proteome.ProteinManager.get_protein_sequence"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_protein_sequence()</span></code></a>). Isoform sequences are rebuilt from the record’s splice annotations, so they don’t cost any extra requests, and they’re checked against UniProt’s own isoform sequences in the test-suite. If an isoform’s annotation doesn’t fit the sequence (it happens!), that isoform is left out with a warning rather than given to you wrong.</p>
+</section>
+<section id="other-accessions">
+<h2>Other accessions<a class="headerlink" href="#other-accessions" title="Link to this heading"></a></h2>
+<p><a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_other_accessions" title="geeneus.Proteome.ProteinManager.get_other_accessions"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_other_accessions()</span></code></a> lists the other IDs the protein is known by, as sorted <code class="docutils literal notranslate"><span class="pre">(type,</span> <span class="pre">accession)</span></code> pairs:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_other_accessions</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="go">[('GI', '1169745'), ('Swissprot-Locus', 'FRK_HUMAN'), ('UniProtKB/Swiss-Prot', 'P42685'), ('UniProtKB/Swiss-Prot', 'P42685.1')]</span>
+</pre></div>
+</div>
+<p>The types come from a fixed vocabulary, which <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.accession_classes" title="geeneus.Proteome.ProteinManager.accession_classes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">accession_classes()</span></code></a> gives you. <code class="docutils literal notranslate"><span class="pre">Swissprot-Locus</span></code> is UniProt’s entry name (like <code class="docutils literal notranslate"><span class="pre">FRK_HUMAN</span></code>). Pulling out one type is a one-liner:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="p">[</span><span class="n">accession</span> <span class="k">for</span> <span class="n">kind</span><span class="p">,</span> <span class="n">accession</span> <span class="ow">in</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_other_accessions</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span> <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"GI"</span><span class="p">]</span>
+<span class="go">['1169745']</span>
+</pre></div>
+</div>
+<p>UniProt records list a lot more cross-references (GenBank/EMBL/DDBJ protein IDs and RefSeq) than NCBI’s copies of them do.</p>
+</section>
+<section id="organism">
+<h2>Organism<a class="headerlink" href="#organism" title="Link to this heading"></a></h2>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_species</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="go">'Homo sapiens'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_taxonomy</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)[:</span><span class="mi">4</span><span class="p">]</span>
+<span class="go">['eukaryota', 'metazoa', 'chordata', 'craniata']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_host</span><span class="p">(</span><span class="s2">"P05923"</span><span class="p">)</span>       <span class="c1"># HIV-1's Vpu protein</span>
+<span class="go">'Homo sapiens (Human)'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_host</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>       <span class="c1"># not a virus</span>
+<span class="go">'N/A'</span>
+</pre></div>
+</div>
+<p>The lineage is always lower case, root first.</p>
+</section>
+<section id="record-details">
+<h2>Record details<a class="headerlink" href="#record-details" title="Link to this heading"></a></h2>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_record_version</span><span class="p">(</span><span class="s2">"NP_002736"</span><span class="p">)</span>
+<span class="go">'3'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_record_creation_date</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="go">'01-NOV-1995'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_record_creation_date</span><span class="p">(</span><span class="s2">"A6NC57"</span><span class="p">)</span>      <span class="c1"># UniProt writes dates differently</span>
+<span class="go">'2008-04-08'</span>
+</pre></div>
+</div>
+<p>Unversioned records give <code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code> as their version.</p>
+<p><a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_raw_xml" title="geeneus.Proteome.ProteinManager.get_raw_xml"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_raw_xml()</span></code></a> hands you the raw record, for anything geeneus doesn’t pull out for you. For NCBI records it’s the parsed GBSeq record (a dictionary-like Biopython object), and for UniProt records it’s the entry’s XML as a string:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_raw_xml</span><span class="p">(</span><span class="s2">"AAB29246"</span><span class="p">)[</span><span class="s2">"GBSeq_moltype"</span><span class="p">]</span>
+<span class="go">'AA'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_raw_xml</span><span class="p">(</span><span class="s2">"A6NC57"</span><span class="p">)[:</span><span class="mi">40</span><span class="p">]</span>
+<span class="go">'&lt;entry xmlns="http://uniprot.org/uniprot'</span>
+</pre></div>
+</div>
+</section>
+<section id="when-there-s-no-record">
+<h2>When there’s no record<a class="headerlink" href="#when-there-s-no-record" title="Link to this heading"></a></h2>
+<p>If there’s no usable record every function returns <code class="docutils literal notranslate"><span class="pre">None</span></code>. To find out why, use <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.exists" title="geeneus.Proteome.ProteinManager.exists"><code class="xref py py-meth docutils literal notranslate"><span class="pre">exists()</span></code></a> and <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.error" title="geeneus.Proteome.ProteinManager.error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">error()</span></code></a>. Neither of them ever downloads anything:</p>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 40.0%" />
+<col style="width: 15.0%" />
+<col style="width: 15.0%" />
+<col style="width: 30.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Situation</p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">exists</span></code></p></th>
+<th class="head"><p><code class="docutils literal notranslate"><span class="pre">error</span></code></p></th>
+<th class="head"><p>Other functions</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>A normal record</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>the data</p></td>
+</tr>
+<tr class="row-odd"><td><p>Looked up, and the database has no such protein</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Looked up, but the request failed (even after retrying)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Not looked up yet, or not a valid accession</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p>(looks it up)</p></td>
+</tr>
+</tbody>
+</table>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"ZZZ99999"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>      <span class="c1"># well formed, but not assigned to anything</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="s2">"ZZZ99999"</span><span class="p">),</span> <span class="n">manager</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="s2">"ZZZ99999"</span><span class="p">)</span>
+<span class="go">(False, False)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"NOT AN ACCESSION"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">exists</span><span class="p">(</span><span class="s2">"NOT AN ACCESSION"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>        <span class="c1"># never stored, because it was never sent</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+<p>Records that don’t exist are cached just like real ones, so you won’t keep asking for them. Failed lookups are cached too. Use <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.purge" title="geeneus.Proteome.ProteinManager.purge"><code class="xref py py-meth docutils literal notranslate"><span class="pre">purge()</span></code></a> (or a fresh manager) to try them again.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="accessions.html" class="btn btn-neutral float-left" title="Accessions and where they’re looked up" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="batches.html" class="btn btn-neutral float-right" title="Looking up lots of proteins" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

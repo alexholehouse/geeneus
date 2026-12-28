@@ -1,0 +1,1145 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>geeneus.backend.ProteinParser &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">geeneus.backend.ProteinParser</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for geeneus.backend.ProteinParser</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Deals with caching and storing of protein data objects, as well as</span>
+<span class="c1"># coordinating network access (private)</span>
+<span class="c1">#</span>
+<span class="c1"># Copyright 2012-2026 by Alex Holehouse - see LICENSE for more info</span>
+<span class="c1"># Contact at alex.holehouse@wustl.edu</span>
+
+<span class="sd">"""The datastore that sits behind ProteinManager.</span>
+
+<span class="sd">ProteinRequestParser keeps a dictionary of ProteinObjects keyed by accession</span>
+<span class="sd">and decides where each accession should be looked up:</span>
+
+<span class="sd">* UniProt-style accessions that NCBI may not mirror go straight to UniProt</span>
+<span class="sd">  when ``shortcut`` is on.</span>
+<span class="sd">* PDB IDs are translated into GIs first. In batches, PDB chains are</span>
+<span class="sd">  translated together with esummary, up to ``NCBI_BATCH_SIZE`` per request.</span>
+<span class="sd">* Everything else is fetched from NCBI, in batches of up to</span>
+<span class="sd">  ``NCBI_BATCH_SIZE`` IDs per request.</span>
+<span class="sd">* UniProt accessions that NCBI can't supply fall back to UniProt.</span>
+
+<span class="sd">Records are matched back to the accessions that asked for them by their</span>
+<span class="sd">identifiers (accession, version, GI), never by their position in the reply,</span>
+<span class="sd">because both NCBI and UniProt silently drop unknown IDs.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">contextlib</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">copy</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">pickle</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Iterator</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span><span class="p">,</span> <span class="n">field</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span><span class="p">,</span> <span class="n">Final</span><span class="p">,</span> <span class="n">TypeVar</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.Accessions</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">IDTYPES</span><span class="p">,</span>
+    <span class="n">PDB_CODE</span><span class="p">,</span>
+    <span class="n">SWISSPROT_LOCUS_LABEL</span><span class="p">,</span>
+    <span class="n">UNIPROT_CODE</span><span class="p">,</span>
+    <span class="n">UNKNOWN_CODE</span><span class="p">,</span>
+    <span class="n">ID_type</span><span class="p">,</span>
+    <span class="n">classify_accession</span><span class="p">,</span>
+    <span class="n">is_pdb_chain</span><span class="p">,</span>
+    <span class="n">is_uniprot_code</span><span class="p">,</span>
+    <span class="n">ncbi_query_id</span><span class="p">,</span>
+    <span class="n">strip_uniprot_isoform</span><span class="p">,</span>
+    <span class="n">strip_version</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.DataStructures</span><span class="w"> </span><span class="kn">import</span> <span class="n">CaseInsensitiveDict</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.Networking</span><span class="w"> </span><span class="kn">import</span> <span class="n">HttpClient</span><span class="p">,</span> <span class="n">NcbiClient</span><span class="p">,</span> <span class="n">NetworkError</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.ProteinObject</span><span class="w"> </span><span class="kn">import</span> <span class="n">BadXMLException</span><span class="p">,</span> <span class="n">ProteinObject</span><span class="p">,</span> <span class="n">ncbi_record_identifiers</span><span class="p">,</span> <span class="n">ncbi_record_version_number</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.UniprotAPI</span><span class="w"> </span><span class="kn">import</span> <span class="n">UniprotAPI</span><span class="p">,</span> <span class="n">UniprotAPIException</span><span class="p">,</span> <span class="n">entry_accessions</span><span class="p">,</span> <span class="n">iter_uniprot_xml_entries</span><span class="p">,</span> <span class="n">parse_uniprot_entry</span>
+
+<span class="n">__all__</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"IDTYPES"</span><span class="p">,</span> <span class="s2">"ID_type"</span><span class="p">,</span> <span class="s2">"ProteinRequestParser"</span><span class="p">,</span> <span class="s2">"match_ncbi_records"</span><span class="p">]</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="n">T</span> <span class="o">=</span> <span class="n">TypeVar</span><span class="p">(</span><span class="s2">"T"</span><span class="p">)</span>
+
+<span class="c1"># NCBI asks for POST once more than ~200 IDs are sent in one request; we cap</span>
+<span class="c1"># each request at that size so a single failed request costs at most 200 IDs.</span>
+<span class="c1"># Source: https://www.ncbi.nlm.nih.gov/books/NBK25499/ (EFetch, "id")</span>
+<span class="n">NCBI_BATCH_SIZE</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="mi">200</span>
+
+<span class="c1"># Suffix save_datastore() adds to file names (kept from earlier versions)</span>
+<span class="n">DATASTORE_SUFFIX</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="s2">".pi"</span>
+
+<span class="c1"># Record returned for accessions that don't look like any known format. It's</span>
+<span class="c1"># never stored, so it doesn't count towards the datastore size.</span>
+<span class="n">INVALID_ACCESSION_KEY</span><span class="p">:</span> <span class="n">Final</span> <span class="o">=</span> <span class="o">-</span><span class="mi">1</span>
+
+
+<span class="nd">@dataclass</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">NcbiFetchResult</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""What came back from a batch NCBI lookup.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    records : dict of str to dict-like</span>
+<span class="sd">        Parsed GBSeq records keyed by the requested accession.</span>
+<span class="sd">    failed : set of str</span>
+<span class="sd">        Requested accessions whose request failed.</span>
+
+<span class="sd">    Requested accessions in neither collection weren't found by NCBI.</span>
+<span class="sd">    """</span>
+
+    <span class="n">records</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">dict</span><span class="p">)</span>
+    <span class="n">failed</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="n">field</span><span class="p">(</span><span class="n">default_factory</span><span class="o">=</span><span class="nb">set</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="match_ncbi_records">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.match_ncbi_records">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">match_ncbi_records</span><span class="p">(</span><span class="n">requested_ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">records</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]])</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Pair up requested IDs with the NCBI records returned for them.</span>
+
+<span class="sd">    NCBI leaves out IDs it doesn't recognise and repeats records for repeated</span>
+<span class="sd">    IDs, so records can't be matched by position. Instead each record is</span>
+<span class="sd">    indexed under every identifier it carries; when two records share an</span>
+<span class="sd">    unversioned identifier (e.g. ``NP_002736.2`` and ``NP_002736.3`` were</span>
+<span class="sd">    both requested) the newest version wins for unversioned requests.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    requested_ids : sequence of str</span>
+<span class="sd">        Upper-case IDs as stored in the datastore (e.g. ``"GI|61742777"``).</span>
+<span class="sd">    records : sequence of dict-like</span>
+<span class="sd">        Parsed GBSeq records from one efetch call.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict of str to dict-like</span>
+<span class="sd">        Requested ID -&gt; its record. IDs NCBI didn't return are absent.</span>
+<span class="sd">    """</span>
+    <span class="n">index</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">identifier</span> <span class="ow">in</span> <span class="n">ncbi_record_identifiers</span><span class="p">(</span><span class="n">record</span><span class="p">):</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">identifier</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">current</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">ncbi_record_version_number</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">ncbi_record_version_number</span><span class="p">(</span><span class="n">current</span><span class="p">):</span>
+                <span class="n">index</span><span class="p">[</span><span class="n">identifier</span><span class="p">]</span> <span class="o">=</span> <span class="n">record</span>
+
+    <span class="n">matched</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">requested_id</span> <span class="ow">in</span> <span class="n">requested_ids</span><span class="p">:</span>
+        <span class="n">query_id</span> <span class="o">=</span> <span class="n">ncbi_query_id</span><span class="p">(</span><span class="n">requested_id</span><span class="p">)</span>
+        <span class="n">matched_record</span> <span class="o">=</span> <span class="n">index</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">query_id</span><span class="p">)</span> <span class="ow">or</span> <span class="n">index</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">strip_version</span><span class="p">(</span><span class="n">query_id</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">matched_record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">matched</span><span class="p">[</span><span class="n">requested_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">matched_record</span>
+
+    <span class="c1"># when exactly one ID was asked for and one record came back, the record is</span>
+    <span class="c1"># the answer even if it no longer lists that ID (e.g. merged accessions)</span>
+    <span class="n">distinct_records</span> <span class="o">=</span> <span class="p">{</span><span class="nb">id</span><span class="p">(</span><span class="n">record</span><span class="p">):</span> <span class="n">record</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="p">}</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">requested_ids</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">matched</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">distinct_records</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="n">matched</span><span class="p">[</span><span class="n">requested_ids</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">=</span> <span class="n">records</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">matched</span></div>
+
+
+
+<div class="viewcode-block" id="ProteinRequestParser">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ProteinRequestParser</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Caching datastore of ProteinObjects with batched remote lookups.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    email : str or None</span>
+<span class="sd">        Contact email sent to NCBI with every request, as NCBI asks.</span>
+<span class="sd">    cache : bool, optional</span>
+<span class="sd">        If True (default), records are fetched once and reused. If False,</span>
+<span class="sd">        every request re-fetches the record.</span>
+<span class="sd">    retry : int, optional</span>
+<span class="sd">        Number of retries after a transient network failure.</span>
+<span class="sd">    loud : bool, optional</span>
+<span class="sd">        Ignored; kept for backwards compatibility. Messages now go through</span>
+<span class="sd">        the ``logging`` module (logger ``"geeneus"``).</span>
+<span class="sd">    shortcut : bool, optional</span>
+<span class="sd">        If True, UniProt accessions NCBI isn't expected to mirror are sent</span>
+<span class="sd">        straight to UniProt instead of trying NCBI first.</span>
+<span class="sd">    api_key : str or None, optional</span>
+<span class="sd">        NCBI API key, which raises NCBI's rate limit from 3 to 10 requests/s.</span>
+<span class="sd">    http : HttpClient, optional</span>
+<span class="sd">        Client to use for every request (tests pass in a fake).</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">email</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">retry</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span>
+        <span class="n">loud</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">shortcut</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">api_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">http</span><span class="p">:</span> <span class="n">HttpClient</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">http</span> <span class="o">=</span> <span class="n">http</span> <span class="k">if</span> <span class="n">http</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">HttpClient</span><span class="p">(</span><span class="n">max_retries</span><span class="o">=</span><span class="n">retry</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ncbi</span> <span class="o">=</span> <span class="n">NcbiClient</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">http</span><span class="p">,</span> <span class="n">email</span><span class="o">=</span><span class="n">email</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="n">api_key</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">UniprotAPI</span> <span class="o">=</span> <span class="n">UniprotAPI</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">http</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">cache</span> <span class="o">=</span> <span class="n">cache</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">shortcut</span> <span class="o">=</span> <span class="n">shortcut</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">ProteinObject</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">protein_translationMap</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">error_status</span> <span class="o">=</span> <span class="kc">False</span>
+
+        <span class="c1"># gene loci from NCBI Gene, keyed by GeneID rather than stored on each</span>
+        <span class="c1"># record, so every isoform of a gene shares one lookup</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gene_loci</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+
+        <span class="c1"># set while assembling batch results, so getters read what we just</span>
+        <span class="c1"># fetched instead of re-fetching it when caching is off</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_datastore_only_depth</span> <span class="o">=</span> <span class="mi">0</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Datastore housekeeping</span>
+
+<div class="viewcode-block" id="ProteinRequestParser.error">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.error">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">error</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return True if the parser couldn't be set up (always False now)."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">error_status</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.keys">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.keys">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keys</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return the accessions currently in the datastore."""</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.accession_classes">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.accession_classes">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">accession_classes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return the accession type names that can appear in other_accessions.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of str</span>
+<span class="sd">            Unique type names, in code order, plus the Swissprot-Locus label.</span>
+<span class="sd">        """</span>
+        <span class="n">unknown_name</span> <span class="o">=</span> <span class="n">IDTYPES</span><span class="p">[</span><span class="n">UNKNOWN_CODE</span><span class="p">]</span>
+        <span class="n">type_names</span> <span class="o">=</span> <span class="p">[</span><span class="n">name</span> <span class="k">for</span> <span class="n">_code</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">IDTYPES</span><span class="o">.</span><span class="n">items</span><span class="p">())</span> <span class="k">if</span> <span class="n">name</span> <span class="o">!=</span> <span class="n">unknown_name</span><span class="p">]</span>
+        <span class="k">return</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">type_names</span><span class="p">))</span> <span class="o">+</span> <span class="p">[</span><span class="n">SWISSPROT_LOCUS_LABEL</span><span class="p">]</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.has_key">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.has_key">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">has_key</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return True if a record for this accession is already stored.</span>
+
+<span class="sd">        Never triggers a download (PDB IDs are only resolved if they've been</span>
+<span class="sd">        translated before).</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            Whether the datastore holds a record for it.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_stored_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_stored_record">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_stored_record">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_stored_record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProteinObject</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the stored record for an accession without downloading anything.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : object</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        ProteinObject or None</span>
+<span class="sd">            The record, or None if it hasn't been fetched.</span>
+<span class="sd">        """</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_datastore_key</span><span class="p">(</span><span class="n">ID</span><span class="p">,</span> <span class="n">allow_network</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__contains__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Support ``ID in parser`` (same as ``has_key``)."""</span>
+        <span class="k">return</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ID</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">has_key</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span>
+
+<div class="viewcode-block" id="ProteinRequestParser.datastore_size">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.datastore_size">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">datastore_size</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the number of records in the datastore."""</span>
+        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.purge_data_store">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.purge_data_store">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">purge_data_store</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Remove every record (and cached PDB translation and gene locus) from the datastore."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">protein_translationMap</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">gene_loci</span> <span class="o">=</span> <span class="p">{}</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.save_datastore">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.save_datastore">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">save_datastore</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span> <span class="o">=</span> <span class="s2">"datastore"</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Pickle the datastore to disk.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        filename : str or Path, optional</span>
+<span class="sd">            Destination. ``.pi`` is appended unless it's already there.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        Path</span>
+<span class="sd">            The file written.</span>
+<span class="sd">        """</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">!=</span> <span class="n">DATASTORE_SUFFIX</span><span class="p">:</span>
+            <span class="n">path</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">with_name</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">name</span> <span class="o">+</span> <span class="n">DATASTORE_SUFFIX</span><span class="p">)</span>
+
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"wb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+            <span class="n">pickle</span><span class="o">.</span><span class="n">dump</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">,</span> <span class="n">handle</span><span class="p">,</span> <span class="n">protocol</span><span class="o">=</span><span class="n">pickle</span><span class="o">.</span><span class="n">HIGHEST_PROTOCOL</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Saved </span><span class="si">%d</span><span class="s2"> records to </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">),</span> <span class="n">path</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">path</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.load_datastore">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.load_datastore">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load_datastore</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Replace the datastore with one saved by ``save_datastore``.</span>
+
+<span class="sd">        Only load files you created yourself: unpickling can run arbitrary</span>
+<span class="sd">        code, so never load a datastore from an untrusted source.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        filename : str or Path</span>
+<span class="sd">            File written by ``save_datastore``.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        TypeError</span>
+<span class="sd">            If the file doesn't contain a geeneus datastore.</span>
+<span class="sd">        """</span>
+        <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">filename</span><span class="p">,</span> <span class="s2">"rb"</span><span class="p">)</span> <span class="k">as</span> <span class="n">handle</span><span class="p">:</span>
+            <span class="n">loaded</span> <span class="o">=</span> <span class="n">pickle</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">handle</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">loaded</span><span class="p">,</span> <span class="nb">dict</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">filename</span><span class="si">}</span><span class="s2"> doesn't contain a geeneus datastore"</span><span class="p">)</span>
+
+        <span class="c1"># datastores written by geeneus &lt;= 0.1.9 contain a -1 placeholder entry</span>
+        <span class="n">loaded</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">INVALID_ACCESSION_KEY</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">all</span><span class="p">(</span><span class="nb">isinstance</span><span class="p">(</span><span class="n">record</span><span class="p">,</span> <span class="n">ProteinObject</span><span class="p">)</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">loaded</span><span class="o">.</span><span class="n">values</span><span class="p">()):</span>
+            <span class="k">raise</span> <span class="ne">TypeError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">filename</span><span class="si">}</span><span class="s2"> doesn't contain a geeneus datastore"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span> <span class="o">=</span> <span class="n">loaded</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Loaded </span><span class="si">%d</span><span class="s2"> records from </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">loaded</span><span class="p">),</span> <span class="n">filename</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.load_datatore">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.load_datatore">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load_datatore</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Misspelled alias of ``load_datastore`` kept for backwards compatibility."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">load_datastore</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.loadfile">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.loadfile">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">loadfile</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Add every entry in a local UniProt XML file to the datastore.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        filename : str or Path</span>
+<span class="sd">            UniProt XML file (e.g. a UniProt website download).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        int</span>
+<span class="sd">            Number of entries loaded.</span>
+<span class="sd">        """</span>
+        <span class="n">loaded</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="n">skipped</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">entry</span> <span class="ow">in</span> <span class="n">iter_uniprot_xml_entries</span><span class="p">(</span><span class="n">filename</span><span class="p">):</span>
+            <span class="n">accessions</span> <span class="o">=</span> <span class="n">entry_accessions</span><span class="p">(</span><span class="n">entry</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">accessions</span><span class="p">:</span>
+                <span class="n">skipped</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">continue</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">[</span><span class="n">accessions</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">=</span> <span class="n">parse_uniprot_entry</span><span class="p">(</span><span class="n">accessions</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">entry</span><span class="p">)</span>
+            <span class="k">except</span> <span class="n">UniprotAPIException</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Skipping entry </span><span class="si">%s</span><span class="s2"> in </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">accessions</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">filename</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+                <span class="n">skipped</span> <span class="o">+=</span> <span class="mi">1</span>
+                <span class="k">continue</span>
+            <span class="n">loaded</span> <span class="o">+=</span> <span class="mi">1</span>
+
+        <span class="k">if</span> <span class="n">skipped</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Skipped </span><span class="si">%d</span><span class="s2"> unusable entries in </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">skipped</span><span class="p">,</span> <span class="n">filename</span><span class="p">)</span>
+        <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Loaded </span><span class="si">%d</span><span class="s2"> UniProt entries from </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">loaded</span><span class="p">,</span> <span class="n">filename</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">loaded</span></div>
+
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Accession handling</span>
+
+<div class="viewcode-block" id="ProteinRequestParser.get_ID_type">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_ID_type">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_ID_type</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ProteinID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Return ``[type code, type name]`` for an accession."""</span>
+        <span class="k">return</span> <span class="n">ID_type</span><span class="p">(</span><span class="n">ProteinID</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.translate_Asc2GI">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.translate_Asc2GI">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">translate_Asc2GI</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">Accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Translate an accession (e.g. a PDB chain) into a GI with esearch.</span>
+
+<span class="sd">        Successful translations are cached.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        Accession : str</span>
+<span class="sd">            Accession to translate.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or int</span>
+<span class="sd">            The GI, or -1 if the search failed or didn't give exactly one GI.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">Accession</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">protein_translationMap</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">protein_translationMap</span><span class="p">[</span><span class="n">Accession</span><span class="p">]</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">ids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ncbi</span><span class="o">.</span><span class="n">esearch_protein_ids</span><span class="p">(</span><span class="n">Accession</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">NetworkError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Unable to carry out esearch for </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">Accession</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
+
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="c1"># common for bare PDB IDs, where each chain is its own protein</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"</span><span class="si">%s</span><span class="s2"> matches </span><span class="si">%d</span><span class="s2"> proteins (</span><span class="si">%s</span><span class="s2">), so it can't be resolved to one GI"</span><span class="p">,</span> <span class="n">Accession</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">),</span> <span class="n">ids</span><span class="p">)</span>
+            <span class="k">return</span> <span class="o">-</span><span class="mi">1</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">protein_translationMap</span><span class="p">[</span><span class="n">Accession</span><span class="p">]</span> <span class="o">=</span> <span class="n">ids</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">ids</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_translate_pdb_chains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">accessions</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Translate PDB chains into GIs in as few requests as possible.</span>
+
+<span class="sd">        This is the batch version of ``translate_Asc2GI``: rather than an</span>
+<span class="sd">        esearch per chain, chains go to esummary up to ``NCBI_BATCH_SIZE`` at a</span>
+<span class="sd">        time. Translations are cached in the same place ``translate_Asc2GI``</span>
+<span class="sd">        keeps them, so later lookups (batch or single) don't ask again.</span>
+
+<span class="sd">        Only unversioned chain IDs (``2YMB_A``) are translated here, because</span>
+<span class="sd">        esummary rejects anything else. Bare entry IDs (``2YMB``) still go</span>
+<span class="sd">        through ``translate_Asc2GI`` one at a time.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        accessions : iterable of str</span>
+<span class="sd">            Upper-case accessions. Anything that isn't a PDB chain we haven't</span>
+<span class="sd">            translated yet is ignored.</span>
+<span class="sd">        """</span>
+        <span class="n">untranslated</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="n">accession</span>
+            <span class="k">for</span> <span class="n">accession</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">accessions</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">is_pdb_chain</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span> <span class="ow">and</span> <span class="n">accession</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">protein_translationMap</span>
+        <span class="p">]</span>
+        <span class="k">for</span> <span class="n">batch_start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">untranslated</span><span class="p">),</span> <span class="n">NCBI_BATCH_SIZE</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_translate_pdb_chain_batch</span><span class="p">(</span><span class="n">untranslated</span><span class="p">[</span><span class="n">batch_start</span> <span class="p">:</span> <span class="n">batch_start</span> <span class="o">+</span> <span class="n">NCBI_BATCH_SIZE</span><span class="p">])</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_translate_pdb_chain_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chain_ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Translate one batch of PDB chains with a single esummary request.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        chain_ids : sequence of str</span>
+<span class="sd">            At most ``NCBI_BATCH_SIZE`` upper-case PDB chain IDs.</span>
+<span class="sd">        """</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">uids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ncbi</span><span class="o">.</span><span class="n">esummary_protein_uids</span><span class="p">(</span><span class="n">chain_ids</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">NetworkError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Unable to translate </span><span class="si">%d</span><span class="s2"> PDB chain(s) into GIs: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">chain_ids</span><span class="p">),</span> <span class="n">error</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="n">unknown_chains</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">chain_id</span> <span class="ow">in</span> <span class="n">chain_ids</span><span class="p">:</span>
+            <span class="n">uid</span> <span class="o">=</span> <span class="n">uids</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">chain_id</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">uid</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">unknown_chains</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">chain_id</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">protein_translationMap</span><span class="p">[</span><span class="n">chain_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">uid</span>
+
+        <span class="k">if</span> <span class="n">unknown_chains</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">"NCBI doesn't know </span><span class="si">%d</span><span class="s2"> of </span><span class="si">%d</span><span class="s2"> PDB chain(s), so they can't be looked up: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+                <span class="nb">len</span><span class="p">(</span><span class="n">unknown_chains</span><span class="p">),</span>
+                <span class="nb">len</span><span class="p">(</span><span class="n">chain_ids</span><span class="p">),</span>
+                <span class="n">unknown_chains</span><span class="p">,</span>
+            <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_datastore_key</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">,</span> <span class="n">allow_network</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Turn a user-supplied accession into the key its record is stored under.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : object</span>
+<span class="sd">            Accession as given (non-strings are rejected).</span>
+<span class="sd">        allow_network : bool, optional</span>
+<span class="sd">            If False, PDB IDs are only resolved from previously cached</span>
+<span class="sd">            translations. That's also what happens while batch results are</span>
+<span class="sd">            being assembled, since ``prefetch`` has already done every</span>
+<span class="sd">            translation the batch needs.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            The key, or None if the accession is invalid or can't be resolved.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ID</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="n">accession</span> <span class="o">=</span> <span class="n">ID</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+        <span class="n">type_code</span> <span class="o">=</span> <span class="n">classify_accession</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">type_code</span> <span class="o">==</span> <span class="n">PDB_CODE</span><span class="p">:</span>
+            <span class="n">assembling_batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_datastore_only_depth</span> <span class="o">&gt;</span> <span class="mi">0</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">allow_network</span> <span class="ow">or</span> <span class="n">assembling_batch</span><span class="p">:</span>
+                <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">protein_translationMap</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span>
+            <span class="n">gi</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">translate_Asc2GI</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">gi</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">gi</span><span class="p">,</span> <span class="nb">str</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span>
+
+        <span class="k">if</span> <span class="n">type_code</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+
+        <span class="c1"># isoform accessions share the canonical record</span>
+        <span class="k">return</span> <span class="n">strip_uniprot_isoform</span><span class="p">(</span><span class="n">accession</span><span class="p">)</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Fetching</span>
+
+<div class="viewcode-block" id="ProteinRequestParser.get_record">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_record">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_record</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ProteinObject</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record for one accession, fetching it if necessary.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : object</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        ProteinObject</span>
+<span class="sd">            The record. Invalid accessions get an error record that isn't</span>
+<span class="sd">            stored.</span>
+<span class="sd">        """</span>
+        <span class="n">key</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_datastore_key</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"</span><span class="si">%r</span><span class="s2"> is not a valid accession number, so no database will be queried"</span><span class="p">,</span> <span class="n">ID</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">ProteinObject</span><span class="o">.</span><span class="n">error_record</span><span class="p">(</span><span class="n">INVALID_ACCESSION_KEY</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_fresh</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fetch_into_datastore</span><span class="p">([</span><span class="n">key</span><span class="p">])</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">[</span><span class="n">key</span><span class="p">]</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_is_fresh</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return True if a stored record can be used without re-fetching.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        key : str</span>
+<span class="sd">            Datastore key.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            True if the record is stored and caching (or batch assembly) lets</span>
+<span class="sd">            us reuse it.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reuse_allowed</span><span class="p">()</span> <span class="ow">and</span> <span class="n">key</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_reuse_allowed</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return True if cached answers can be used rather than asking again.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            True if caching is on, or a batch is being assembled (batches fetch</span>
+<span class="sd">            everything once per call even with caching off).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">cache</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">_datastore_only_depth</span> <span class="o">&gt;</span> <span class="mi">0</span>
+
+    <span class="nd">@contextlib</span><span class="o">.</span><span class="n">contextmanager</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_serving_from_datastore</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Iterator</span><span class="p">[</span><span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Within this block, stored records are reused even if caching is off."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_datastore_only_depth</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">yield</span>
+        <span class="k">finally</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_datastore_only_depth</span> <span class="o">-=</span> <span class="mi">1</span>
+
+<div class="viewcode-block" id="ProteinRequestParser.prefetch">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.prefetch">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">prefetch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">IDs</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Make sure records for every accession are in the datastore.</span>
+
+<span class="sd">        Missing records are fetched together in as few requests as possible,</span>
+<span class="sd">        and so are the PDB chain translations needed to find them.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        IDs : iterable of object</span>
+<span class="sd">            Accessions. Invalid ones are skipped.</span>
+<span class="sd">        """</span>
+        <span class="n">accessions</span> <span class="o">=</span> <span class="p">[</span><span class="n">ID</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="k">for</span> <span class="n">ID</span> <span class="ow">in</span> <span class="n">IDs</span> <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ID</span><span class="p">,</span> <span class="nb">str</span><span class="p">)]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_translate_pdb_chains</span><span class="p">(</span><span class="n">accessions</span><span class="p">)</span>
+
+        <span class="n">keys</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">accession</span> <span class="ow">in</span> <span class="n">accessions</span><span class="p">:</span>
+            <span class="c1"># every chain was just looked up in one go, so a chain that didn't</span>
+            <span class="c1"># translate isn't worth a separate esearch of its own</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_datastore_key</span><span class="p">(</span><span class="n">accession</span><span class="p">,</span> <span class="n">allow_network</span><span class="o">=</span><span class="ow">not</span> <span class="n">is_pdb_chain</span><span class="p">(</span><span class="n">accession</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">_is_fresh</span><span class="p">(</span><span class="n">key</span><span class="p">):</span>
+                <span class="n">keys</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">keys</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fetch_into_datastore</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.batchFetch">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.batchFetch">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">batchFetch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">function</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="nb">str</span><span class="p">],</span> <span class="n">T</span><span class="p">],</span> <span class="n">listOfIDs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">CaseInsensitiveDict</span><span class="p">[</span><span class="n">T</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Apply a getter to many accessions, fetching their records in batches.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        function : callable</span>
+<span class="sd">            One of this parser's per-accession getters, e.g.</span>
+<span class="sd">            ``parser.get_sequence``.</span>
+<span class="sd">        listOfIDs : sequence of str</span>
+<span class="sd">            Accessions.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        CaseInsensitiveDict</span>
+<span class="sd">            Read-only, case-insensitive mapping of accession -&gt; result.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prefetch</span><span class="p">(</span><span class="n">listOfIDs</span><span class="p">)</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_serving_from_datastore</span><span class="p">():</span>
+            <span class="n">results</span> <span class="o">=</span> <span class="p">{</span><span class="n">ID</span><span class="p">:</span> <span class="n">function</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span> <span class="k">for</span> <span class="n">ID</span> <span class="ow">in</span> <span class="n">listOfIDs</span><span class="p">}</span>
+        <span class="k">return</span> <span class="n">CaseInsensitiveDict</span><span class="p">(</span><span class="n">results</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.batch_fetch_gene_loci">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.batch_fetch_gene_loci">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">batch_fetch_gene_loci</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">listOfIDs</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">CaseInsensitiveDict</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Get the gene loci of many proteins, looking every gene up together.</span>
+
+<span class="sd">        ``batchFetch(get_gene_locus, ...)`` would fetch the records in batches</span>
+<span class="sd">        but then ask NCBI Gene about each gene separately, so this collects</span>
+<span class="sd">        every record's GeneID first and looks them all up in one go.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        listOfIDs : sequence of str</span>
+<span class="sd">            Accessions.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        CaseInsensitiveDict</span>
+<span class="sd">            Read-only, case-insensitive mapping of accession -&gt; locus (see</span>
+<span class="sd">            ``get_gene_locus``), or None where there isn't one.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prefetch</span><span class="p">(</span><span class="n">listOfIDs</span><span class="p">)</span>
+        <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">_serving_from_datastore</span><span class="p">():</span>
+            <span class="n">records</span> <span class="o">=</span> <span class="p">{</span><span class="n">ID</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span> <span class="k">for</span> <span class="n">ID</span> <span class="ow">in</span> <span class="n">listOfIDs</span><span class="p">}</span>
+
+        <span class="c1"># outside the block above, so that with caching off the batch still</span>
+        <span class="c1"># asks NCBI Gene afresh (once) rather than reusing an earlier answer</span>
+        <span class="n">gene_ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">record</span><span class="o">.</span><span class="n">get_geneID</span><span class="p">()</span> <span class="k">for</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="o">.</span><span class="n">values</span><span class="p">()]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_load_gene_loci</span><span class="p">([</span><span class="n">gene_id</span> <span class="k">for</span> <span class="n">gene_id</span> <span class="ow">in</span> <span class="n">gene_ids</span> <span class="k">if</span> <span class="n">gene_id</span><span class="p">])</span>
+
+        <span class="n">results</span> <span class="o">=</span> <span class="p">{</span><span class="n">ID</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cached_gene_locus</span><span class="p">(</span><span class="n">record</span><span class="p">)</span> <span class="k">for</span> <span class="n">ID</span><span class="p">,</span> <span class="n">record</span> <span class="ow">in</span> <span class="n">records</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="k">return</span> <span class="n">CaseInsensitiveDict</span><span class="p">(</span><span class="n">results</span><span class="p">)</span></div>
+
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fetch_into_datastore</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fetch records for a set of datastore keys and store them.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        keys : sequence of str</span>
+<span class="sd">            Valid datastore keys (see ``_datastore_key``).</span>
+<span class="sd">        """</span>
+        <span class="n">unique_keys</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">keys</span><span class="p">))</span>
+        <span class="n">direct_to_uniprot</span> <span class="o">=</span> <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">unique_keys</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">shortcut</span> <span class="ow">and</span> <span class="n">classify_accession</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="o">==</span> <span class="n">UNIPROT_CODE</span><span class="p">]</span>
+        <span class="n">direct_to_uniprot_set</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">direct_to_uniprot</span><span class="p">)</span>
+        <span class="n">via_ncbi</span> <span class="o">=</span> <span class="p">[</span><span class="n">key</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">unique_keys</span> <span class="k">if</span> <span class="n">key</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">direct_to_uniprot_set</span><span class="p">]</span>
+
+        <span class="n">uniprot_fallback</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fetch_from_ncbi</span><span class="p">(</span><span class="n">via_ncbi</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">uniprot_fallback</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">info</span><span class="p">(</span><span class="s2">"Falling back to UniProt for </span><span class="si">%d</span><span class="s2"> accession(s) NCBI couldn't supply"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">uniprot_fallback</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_fetch_from_uniprot</span><span class="p">(</span><span class="n">direct_to_uniprot</span> <span class="o">+</span> <span class="n">uniprot_fallback</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fetch_from_ncbi</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Fetch records from NCBI, storing whatever comes back.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        keys : sequence of str</span>
+<span class="sd">            Datastore keys to fetch from NCBI.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of str</span>
+<span class="sd">            UniProt accessions NCBI couldn't supply, which should be tried at</span>
+<span class="sd">            UniProt instead.</span>
+<span class="sd">        """</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="n">NcbiFetchResult</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">batch_start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">keys</span><span class="p">),</span> <span class="n">NCBI_BATCH_SIZE</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fetch_ncbi_batch</span><span class="p">(</span><span class="n">keys</span><span class="p">[</span><span class="n">batch_start</span> <span class="p">:</span> <span class="n">batch_start</span> <span class="o">+</span> <span class="n">NCBI_BATCH_SIZE</span><span class="p">],</span> <span class="n">result</span><span class="p">)</span>
+
+        <span class="n">uniprot_fallback</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+            <span class="n">record</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_build_ncbi_record</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">record</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">is_uniprot_code</span><span class="p">(</span><span class="n">classify_accession</span><span class="p">(</span><span class="n">key</span><span class="p">)):</span>
+                <span class="n">uniprot_fallback</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">failed</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">ProteinObject</span><span class="o">.</span><span class="n">error_record</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">ProteinObject</span><span class="o">.</span><span class="n">missing_record</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">uniprot_fallback</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fetch_ncbi_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">result</span><span class="p">:</span> <span class="n">NcbiFetchResult</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fetch one batch from NCBI into ``result``.</span>
+
+<span class="sd">        NCBI leaves unknown IDs out of its reply rather than rejecting the</span>
+<span class="sd">        request, so a failed request (after the HTTP client's retries) marks</span>
+<span class="sd">        the whole batch as failed. Splitting it up would only send more</span>
+<span class="sd">        requests to a server that's refusing them.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        keys : sequence of str</span>
+<span class="sd">            At most ``NCBI_BATCH_SIZE`` datastore keys.</span>
+<span class="sd">        result : NcbiFetchResult</span>
+<span class="sd">            Collects records and failures.</span>
+<span class="sd">        """</span>
+        <span class="n">query_ids</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">ncbi_query_id</span><span class="p">(</span><span class="n">key</span><span class="p">)</span> <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">))</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">records</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ncbi</span><span class="o">.</span><span class="n">efetch_protein_records</span><span class="p">(</span><span class="n">query_ids</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">NetworkError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Couldn't fetch </span><span class="si">%d</span><span class="s2"> record(s) from NCBI: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">keys</span><span class="p">),</span> <span class="n">error</span><span class="p">)</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">failed</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="n">result</span><span class="o">.</span><span class="n">records</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">match_ncbi_records</span><span class="p">(</span><span class="n">keys</span><span class="p">,</span> <span class="n">records</span><span class="p">))</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_build_ncbi_record</span><span class="p">(</span><span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">ProteinObject</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Build a ProteinObject from an NCBI record, turning bad XML into an error record.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        key : str</span>
+<span class="sd">            Datastore key.</span>
+<span class="sd">        record : dict-like</span>
+<span class="sd">            Parsed GBSeq record.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        ProteinObject</span>
+<span class="sd">            The record (an error record if the XML lacked required fields).</span>
+<span class="sd">        """</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ProteinObject</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[</span><span class="n">record</span><span class="p">])</span>
+        <span class="k">except</span> <span class="n">BadXMLException</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">ProteinObject</span><span class="o">.</span><span class="n">error_record</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fetch_from_uniprot</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">keys</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Fetch records from UniProt and store them.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        keys : sequence of str</span>
+<span class="sd">            Datastore keys (UniProt accessions).</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">keys</span><span class="p">:</span>
+            <span class="k">return</span>
+
+        <span class="n">result</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">UniprotAPI</span><span class="o">.</span><span class="n">fetch_records</span><span class="p">(</span><span class="n">keys</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">keys</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">records</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">result</span><span class="o">.</span><span class="n">records</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+            <span class="k">elif</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">result</span><span class="o">.</span><span class="n">failed</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">ProteinObject</span><span class="o">.</span><span class="n">error_record</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">protein_datastore</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">ProteinObject</span><span class="o">.</span><span class="n">missing_record</span><span class="p">(</span><span class="n">key</span><span class="p">)</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Gene loci (from NCBI Gene, looked up by each record's GeneID)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load_gene_loci</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gene_ids</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Look up the loci of genes we can't answer for from the cache.</span>
+
+<span class="sd">        Genes go to NCBI Gene up to ``NCBI_BATCH_SIZE`` at a time. A gene whose</span>
+<span class="sd">        lookup fails stays uncached, so asking again later retries it.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        gene_ids : iterable of str</span>
+<span class="sd">            NCBI GeneIDs.</span>
+<span class="sd">        """</span>
+        <span class="n">reuse_allowed</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_reuse_allowed</span><span class="p">()</span>
+        <span class="n">wanted</span> <span class="o">=</span> <span class="p">[</span><span class="n">gene_id</span> <span class="k">for</span> <span class="n">gene_id</span> <span class="ow">in</span> <span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span><span class="n">gene_ids</span><span class="p">)</span> <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span><span class="n">reuse_allowed</span> <span class="ow">and</span> <span class="n">gene_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">gene_loci</span><span class="p">)]</span>
+        <span class="k">for</span> <span class="n">batch_start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">wanted</span><span class="p">),</span> <span class="n">NCBI_BATCH_SIZE</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_load_gene_locus_batch</span><span class="p">(</span><span class="n">wanted</span><span class="p">[</span><span class="n">batch_start</span> <span class="p">:</span> <span class="n">batch_start</span> <span class="o">+</span> <span class="n">NCBI_BATCH_SIZE</span><span class="p">])</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_load_gene_locus_batch</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">gene_ids</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Look up one batch of gene loci with a single NCBI Gene request.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        gene_ids : sequence of str</span>
+<span class="sd">            At most ``NCBI_BATCH_SIZE`` GeneIDs.</span>
+<span class="sd">        """</span>
+        <span class="c1"># these are being looked up afresh, so a failed lookup mustn't leave an</span>
+        <span class="c1"># old answer behind (only possible with caching off)</span>
+        <span class="k">for</span> <span class="n">gene_id</span> <span class="ow">in</span> <span class="n">gene_ids</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">gene_loci</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="n">gene_id</span><span class="p">,</span> <span class="kc">None</span><span class="p">)</span>
+
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">loci</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ncbi</span><span class="o">.</span><span class="n">esummary_gene_loci</span><span class="p">(</span><span class="n">gene_ids</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">NetworkError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Couldn't get the loci of </span><span class="si">%d</span><span class="s2"> gene(s) from NCBI Gene: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">gene_ids</span><span class="p">),</span> <span class="n">error</span><span class="p">)</span>
+            <span class="k">return</span>
+
+        <span class="n">unknown_genes</span> <span class="o">=</span> <span class="p">[</span><span class="n">gene_id</span> <span class="k">for</span> <span class="n">gene_id</span> <span class="ow">in</span> <span class="n">gene_ids</span> <span class="k">if</span> <span class="n">gene_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">loci</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">unknown_genes</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">"NCBI Gene has no record of </span><span class="si">%d</span><span class="s2"> of </span><span class="si">%d</span><span class="s2"> GeneID(s), so they have no locus: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+                <span class="nb">len</span><span class="p">(</span><span class="n">unknown_genes</span><span class="p">),</span>
+                <span class="nb">len</span><span class="p">(</span><span class="n">gene_ids</span><span class="p">),</span>
+                <span class="n">unknown_genes</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">for</span> <span class="n">gene_id</span> <span class="ow">in</span> <span class="n">gene_ids</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">gene_id</span> <span class="ow">in</span> <span class="n">loci</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">gene_loci</span><span class="p">[</span><span class="n">gene_id</span><span class="p">]</span> <span class="o">=</span> <span class="n">loci</span><span class="p">[</span><span class="n">gene_id</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_cached_gene_locus</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">record</span><span class="p">:</span> <span class="n">ProteinObject</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return a copy of the cached locus of a record's gene.</span>
+
+<span class="sd">        It's a copy because isoforms share one cached locus, so changing what</span>
+<span class="sd">        one call returned mustn't change the answer for the others.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        record : ProteinObject</span>
+<span class="sd">            The record.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict or None</span>
+<span class="sd">            The locus, or None if the record has no GeneID or its locus isn't</span>
+<span class="sd">            cached.</span>
+<span class="sd">        """</span>
+        <span class="n">gene_id</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get_geneID</span><span class="p">()</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">gene_id</span> <span class="ow">or</span> <span class="n">gene_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">gene_loci</span><span class="p">:</span>
+            <span class="k">return</span> <span class="kc">None</span>
+        <span class="k">return</span> <span class="n">copy</span><span class="o">.</span><span class="n">deepcopy</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gene_loci</span><span class="p">[</span><span class="n">gene_id</span><span class="p">])</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Per-accession getters (each fetches the record if needed)</span>
+
+<div class="viewcode-block" id="ProteinRequestParser.protein_error">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.protein_error">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">protein_error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's error flag."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">error</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.protein_exists">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.protein_exists">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">protein_exists</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's exists flag."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_creation_date">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_creation_date">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_creation_date</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's creation date."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_creation_date</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_protein_source">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_protein_source">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_protein_source</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the database the record came from."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">source</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_protein_name">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_protein_name">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_protein_name</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the protein name."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_record_version">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_record_version">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_record_version</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's sequence version."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_version</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_sequence">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_sequence">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_sequence</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the lower-case amino acid sequence."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_protein_sequence</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_variants">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_variants">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_variants</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's variants."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_variants</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_geneID">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_geneID">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_geneID</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the NCBI GeneID."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_geneID</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_protein_sequence_length">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_protein_sequence_length">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_protein_sequence_length</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the sequence length."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_protein_sequence_length</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_other_accessions">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_other_accessions">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_other_accessions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's other accessions."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_other_accessions</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_species">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_species">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_species</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the source species."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_species</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_taxonomy">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_taxonomy">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_taxonomy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the taxonomic lineage."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_taxonomy</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_host">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_host">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_host</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the viral host."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_host</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_gene_name">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_gene_name">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_gene_name</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the gene name."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_gene_name</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_gene_locus">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_gene_locus">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_gene_locus</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return where the protein's gene sits in the genome, from NCBI Gene.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict or None</span>
+<span class="sd">            The locus (format in ``ProteinManager.get_gene_locus``), or None</span>
+<span class="sd">            if there's no record, the record has no GeneID, or NCBI Gene</span>
+<span class="sd">            couldn't supply the locus.</span>
+<span class="sd">        """</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span>
+        <span class="n">gene_id</span> <span class="o">=</span> <span class="n">record</span><span class="o">.</span><span class="n">get_geneID</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">gene_id</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_load_gene_loci</span><span class="p">([</span><span class="n">gene_id</span><span class="p">])</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cached_gene_locus</span><span class="p">(</span><span class="n">record</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_isoforms">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_isoforms">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_isoforms</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's isoforms."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">get_isoforms</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_raw_xml">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_raw_xml">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_raw_xml</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ProteinID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the record's raw XML."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ProteinID</span><span class="p">)</span><span class="o">.</span><span class="n">get_raw_xml</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinRequestParser.get_domains">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.ProteinParser.ProteinRequestParser.get_domains">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_domains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the Pfam domains, fetching them from InterPro for UniProt records.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of dict or None</span>
+<span class="sd">            Domains, or None if they couldn't be retrieved.</span>
+<span class="sd">        """</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_record</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">UniprotAPI</span><span class="o">.</span><span class="n">load_domains</span><span class="p">(</span><span class="n">record</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">record</span><span class="o">.</span><span class="n">get_domains</span><span class="p">()</span></div>
+</div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

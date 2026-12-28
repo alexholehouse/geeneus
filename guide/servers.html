@@ -1,0 +1,233 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rate limits, retries and API keys &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="How it works" href="how_it_works.html" />
+    <link rel="prev" title="Saving, loading and local files" href="datastore.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Rate limits, retries and API keys</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#rate-limits">Rate limits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#ncbi-api-keys">NCBI API keys</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#when-things-go-wrong">When things go wrong</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#identifying-ourselves">Identifying ourselves</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#logging">Logging</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Rate limits, retries and API keys</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/guide/servers.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="rate-limits-retries-and-api-keys">
+<h1>Rate limits, retries and API keys<a class="headerlink" href="#rate-limits-retries-and-api-keys" title="Link to this heading"></a></h1>
+<p>geeneus talks to three public services: NCBI’s <a class="reference external" href="https://www.ncbi.nlm.nih.gov/books/NBK25497/">E-utilities</a>, <a class="reference external" href="https://www.uniprot.org/help/api_queries">UniProt’s REST API</a> and the <a class="reference external" href="https://interpro-documentation.readthedocs.io/en/latest/api.html">InterPro API</a>. They’re free and they’re shared by everyone, so geeneus goes out of its way to be a polite client - you get that for free, without doing anything.</p>
+<section id="rate-limits">
+<h2>Rate limits<a class="headerlink" href="#rate-limits" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 25.0%" />
+<col style="width: 35.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Service</p></th>
+<th class="head"><p>Published limit</p></th>
+<th class="head"><p>What geeneus does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>NCBI</p></td>
+<td><p>3 requests per second</p></td>
+<td><p>at most one request every 0.37 s (about 2.7 per second)</p></td>
+</tr>
+<tr class="row-odd"><td><p>NCBI, with an API key</p></td>
+<td><p>10 requests per second</p></td>
+<td><p>at most one request every 0.11 s (about 9.1 per second)</p></td>
+</tr>
+<tr class="row-even"><td><p>UniProt</p></td>
+<td><p>none published</p></td>
+<td><p>at most 5 requests per second</p></td>
+</tr>
+<tr class="row-odd"><td><p>InterPro</p></td>
+<td><p>none published</p></td>
+<td><p>at most 5 requests per second</p></td>
+</tr>
+</tbody>
+</table>
+<p>geeneus stays about 10% under NCBI’s limits (the same margin Biopython uses), so clock jitter and network delays can’t tip it over.</p>
+<p>The limits are shared by <strong>every manager and every thread in your Python process</strong>. Running five managers side by side, or looking proteins up from several threads, doesn’t multiply your request rate - they all queue for the same slots. That means even a loop like this is safe:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">for</span> <span class="n">accession</span> <span class="ow">in</span> <span class="n">list_of_ids</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="n">accession</span><span class="p">))</span>
+</pre></div>
+</div>
+<p>(It’s slow, though. <a class="reference internal" href="batches.html"><span class="doc">Looking up lots of proteins</span></a> explains why you’d rather not.)</p>
+<p>The limits are per process, so separate Python processes running at the same time each get their own. If you’re running lots of scripts in parallel against NCBI, that part’s up to you.</p>
+<p>NCBI also asks that big jobs run on weekends or between 9pm and 5am Eastern time on weekdays. geeneus can’t know how big your job is, so that one’s up to you too.</p>
+</section>
+<section id="ncbi-api-keys">
+<h2>NCBI API keys<a class="headerlink" href="#ncbi-api-keys" title="Link to this heading"></a></h2>
+<p>If you’ve got an NCBI account you can get an <a class="reference external" href="https://ncbiinsights.ncbi.nlm.nih.gov/2017/11/02/new-api-keys-for-the-e-utilities/">API key</a> (it’s free), which raises NCBI’s limit from 3 to 10 requests per second. Pass it to the manager:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">manager</span> <span class="o">=</span> <span class="n">Proteome</span><span class="o">.</span><span class="n">ProteinManager</span><span class="p">(</span><span class="s2">"your.email@example.com"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="s2">"YOUR_NCBI_API_KEY"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Keep your key out of your code if it’s going anywhere public, e.g. by reading it from an environment variable:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+
+<span class="n">manager</span> <span class="o">=</span> <span class="n">Proteome</span><span class="o">.</span><span class="n">ProteinManager</span><span class="p">(</span><span class="s2">"your.email@example.com"</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"NCBI_API_KEY"</span><span class="p">))</span>
+</pre></div>
+</div>
+</section>
+<section id="when-things-go-wrong">
+<h2>When things go wrong<a class="headerlink" href="#when-things-go-wrong" title="Link to this heading"></a></h2>
+<p>Public servers have bad moments, so geeneus retries anything that looks temporary:</p>
+<ul class="simple">
+<li><p>timeouts and dropped connections</p></li>
+<li><p>HTTP 408 (request timeout) and 429 (too many requests)</p></li>
+<li><p>HTTP 500, 502, 503 and 504 (server errors)</p></li>
+</ul>
+<p>Each retry waits longer than the last (2 s, then 4 s, then 8 s and so on, up to 60 s). If the server says how long to wait with a <code class="docutils literal notranslate"><span class="pre">Retry-After</span></code> header, geeneus waits that long instead, and holds back <em>every</em> request to that server for that time (not just the one that got told off).</p>
+<p>You set how many retries you want with <code class="docutils literal notranslate"><span class="pre">retry</span></code> (the default is 3):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># more patience, for flaky connections or very long jobs</span>
+<span class="n">manager</span> <span class="o">=</span> <span class="n">Proteome</span><span class="o">.</span><span class="n">ProteinManager</span><span class="p">(</span><span class="s2">"your.email@example.com"</span><span class="p">,</span> <span class="n">retry</span><span class="o">=</span><span class="mi">6</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>If every attempt fails, the affected records are marked as errors (see <a class="reference internal" href="records.html"><span class="doc">What’s in a record</span></a>) and geeneus logs a warning. A failed batch request only affects the accessions in that request.</p>
+<p>Every request also has a timeout (10 s to connect, 90 s to read the reply), so a server that stops responding can’t hang your script forever.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>NCBI occasionally answers 429 (too many requests) even when geeneus is under the published limit - NCBI counts per IP address, so other things on your network can count against you. You’ll see a warning, geeneus waits and retries, and everything carries on.</p>
+</div>
+</section>
+<section id="identifying-ourselves">
+<h2>Identifying ourselves<a class="headerlink" href="#identifying-ourselves" title="Link to this heading"></a></h2>
+<p>Every request carries a <code class="docutils literal notranslate"><span class="pre">User-Agent</span></code> header naming geeneus and its version, and every NCBI request includes <code class="docutils literal notranslate"><span class="pre">tool=geeneus</span></code> plus your email address, as NCBI asks. If a script ever does cause trouble, that’s how the server’s operators know who to get in touch with (rather than just blocking you).</p>
+</section>
+<section id="logging">
+<h2>Logging<a class="headerlink" href="#logging" title="Link to this heading"></a></h2>
+<p>geeneus reports what’s going on through Python’s <a class="reference external" href="https://docs.python.org/3/library/logging.html#module-logging" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">logging</span></code></a> module, under the <code class="docutils literal notranslate"><span class="pre">geeneus</span></code> logger. Out of the box you’ll see warnings (invalid accessions, failed lookups, retries, skipped annotations) printed to the terminal, and nothing else.</p>
+<p>To see everything geeneus is doing, including when it falls back to UniProt and how many records it loads:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">(</span><span class="n">level</span><span class="o">=</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>To hush the warnings instead:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"geeneus"</span><span class="p">)</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">ERROR</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="datastore.html" class="btn btn-neutral float-left" title="Saving, loading and local files" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="how_it_works.html" class="btn btn-neutral float-right" title="How it works" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

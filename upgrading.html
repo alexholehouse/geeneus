@@ -1,0 +1,181 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upgrading from 0.1.x &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=37f418d5"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Working on geeneus" href="development.html" />
+    <link rel="prev" title="Internals" href="api/internals.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Upgrading from 0.1.x</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#you-ll-need-python-3-11-or-newer">You’ll need Python 3.11 or newer</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#old-datastore-files-won-t-load">Old datastore files won’t load</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#warnings-go-through-logging">Warnings go through logging</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#retrying-is-on-by-default">Retrying is on by default</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#some-answers-are-more-consistent">Some answers are more consistent</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#unknown-accessions-don-t-count-as-errors">Unknown accessions don’t count as errors</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#stricter-accession-formats">Stricter accession formats</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#genes">Genes</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Upgrading from 0.1.x</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/upgrading.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="upgrading-from-0-1-x">
+<h1>Upgrading from 0.1.x<a class="headerlink" href="#upgrading-from-0-1-x" title="Link to this heading"></a></h1>
+<p>geeneus 0.2.0 is the first release in a long while, and it brings the whole thing into the Python 3 era. The public API is the same - every <a class="reference internal" href="api/proteome.html#geeneus.Proteome.ProteinManager" title="geeneus.Proteome.ProteinManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">ProteinManager</span></code></a> function from 0.1.x is still there with the same name and arguments - so most code just works. But a few things behave differently, and they’re worth a skim before you upgrade. The <a class="reference internal" href="changelog.html"><span class="doc">Changelog</span></a> has the full list.</p>
+<section id="you-ll-need-python-3-11-or-newer">
+<h2>You’ll need Python 3.11 or newer<a class="headerlink" href="#you-ll-need-python-3-11-or-newer" title="Link to this heading"></a></h2>
+<p>0.1.x was Python 2 only. 0.2.0 needs Python 3.11+.</p>
+</section>
+<section id="old-datastore-files-won-t-load">
+<h2>Old datastore files won’t load<a class="headerlink" href="#old-datastore-files-won-t-load" title="Link to this heading"></a></h2>
+<p>Datastores saved by 0.1.x were pickled by Python 2 and can’t be loaded by 0.2.0. Re-fetch the records and save a new one (and with batch lookups being so much faster now, that shouldn’t take long).</p>
+</section>
+<section id="warnings-go-through-logging">
+<h2>Warnings go through logging<a class="headerlink" href="#warnings-go-through-logging" title="Link to this heading"></a></h2>
+<p>0.1.x printed its warnings (and printed its version on import). 0.2.0 sends everything through Python’s <a class="reference external" href="https://docs.python.org/3/library/logging.html#module-logging" title="(in Python v3.15)"><code class="xref py py-mod docutils literal notranslate"><span class="pre">logging</span></code></a> module under the <code class="docutils literal notranslate"><span class="pre">geeneus</span></code> logger instead. Out of the box you’ll still see warnings in your terminal, and you can turn them up, down or off like any other logger (see <a class="reference internal" href="guide/servers.html"><span class="doc">Rate limits, retries and API keys</span></a>). The <code class="docutils literal notranslate"><span class="pre">loud</span></code> setting on the backend is still accepted, but it doesn’t do anything any more.</p>
+</section>
+<section id="retrying-is-on-by-default">
+<h2>Retrying is on by default<a class="headerlink" href="#retrying-is-on-by-default" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">retry</span></code> now defaults to 3 rather than 0, and retries wait longer each time (0.1.x went again almost straight away). Pass <code class="docutils literal notranslate"><span class="pre">retry=0</span></code> if you really want to fail fast.</p>
+</section>
+<section id="some-answers-are-more-consistent">
+<h2>Some answers are more consistent<a class="headerlink" href="#some-answers-are-more-consistent" title="Link to this heading"></a></h2>
+<p>A few fields used to come back differently depending on whether a record came from NCBI or UniProt. They’re consistent now, which might affect code that worked around the old behaviour:</p>
+<ul class="simple">
+<li><p>Other accessions from UniProt records are <code class="docutils literal notranslate"><span class="pre">(type,</span> <span class="pre">accession)</span></code> pairs, like NCBI’s (they used to be the other way round).</p></li>
+<li><p>UniProt taxonomy is lower case, like NCBI’s.</p></li>
+<li><p>UniProt domain <code class="docutils literal notranslate"><span class="pre">start</span></code> and <code class="docutils literal notranslate"><span class="pre">stop</span></code> are integers (they were strings).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">&quot;Insertion</span> <span class="pre">&amp;</span> <span class="pre">substitution&quot;</span></code> is spelled the same way for both.</p></li>
+<li><p>Domains are sorted by position.</p></li>
+</ul>
+<p>Deletion variants also changed: <code class="docutils literal notranslate"><span class="pre">original</span></code> is now the whole deleted segment (it used to be just the first residue).</p>
+</section>
+<section id="unknown-accessions-don-t-count-as-errors">
+<h2>Unknown accessions don’t count as errors<a class="headerlink" href="#unknown-accessions-don-t-count-as-errors" title="Link to this heading"></a></h2>
+<p>0.1.x said a lone accession that NCBI didn’t have was an <em>error</em> (because NCBI answers that with an HTTP error), but said the same accession was just <em>missing</em> if it was in a batch. Now it’s always missing: <a class="reference internal" href="api/proteome.html#geeneus.Proteome.ProteinManager.exists" title="geeneus.Proteome.ProteinManager.exists"><code class="xref py py-meth docutils literal notranslate"><span class="pre">exists()</span></code></a> is <code class="docutils literal notranslate"><span class="pre">False</span></code> and <a class="reference internal" href="api/proteome.html#geeneus.Proteome.ProteinManager.error" title="geeneus.Proteome.ProteinManager.error"><code class="xref py py-meth docutils literal notranslate"><span class="pre">error()</span></code></a> is <code class="docutils literal notranslate"><span class="pre">False</span></code>. <code class="docutils literal notranslate"><span class="pre">error</span></code> is <code class="docutils literal notranslate"><span class="pre">True</span></code> only when a request actually failed.</p>
+</section>
+<section id="stricter-accession-formats">
+<h2>Stricter accession formats<a class="headerlink" href="#stricter-accession-formats" title="Link to this heading"></a></h2>
+<p>Accessions now have to match a format completely, not just start like one. In 0.1.x anything starting with <code class="docutils literal notranslate"><span class="pre">NP_</span></code> counted as RefSeq, and anything starting with <code class="docutils literal notranslate"><span class="pre">GI</span></code> counted as a GI, so a few typos used to get sent off to NCBI. Now they’re caught straight away. On the flip side, a few formats work now that didn’t before: <code class="docutils literal notranslate"><span class="pre">WP_</span></code> RefSeq IDs, 10-character UniProt accessions (<code class="docutils literal notranslate"><span class="pre">A0A023GPI8</span></code>), the newer GenBank/EMBL/DDBJ protein IDs (<code class="docutils literal notranslate"><span class="pre">QHD43415</span></code>) and <code class="docutils literal notranslate"><span class="pre">gi|</span></code>-prefixed GIs. See <a class="reference internal" href="guide/accessions.html"><span class="doc">Accessions and where they’re looked up</span></a>.</p>
+</section>
+<section id="genes">
+<h2>Genes<a class="headerlink" href="#genes" title="Link to this heading"></a></h2>
+<p><a class="reference internal" href="api/genome.html#geeneus.Genome.GeneManager" title="geeneus.Genome.GeneManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">GeneManager</span></code></a> never worked, and now it says so: making one raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">NotImplementedError</span></code></a>.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="api/internals.html" class="btn btn-neutral float-left" title="Internals" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="development.html" class="btn btn-neutral float-right" title="Working on geeneus" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

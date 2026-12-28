@@ -1,0 +1,285 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Accessions and where they’re looked up &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="What’s in a record" href="records.html" />
+    <link rel="prev" title="Getting started" href="../quickstart.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Accessions and where they’re looked up</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#supported-formats">Supported formats</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#case-prefixes-and-versions">Case, prefixes and versions</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#uniprot-accessions-and-the-shortcut">UniProt accessions and the shortcut</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#isoform-ids">Isoform IDs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#pdb-chains">PDB chains</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Accessions and where they’re looked up</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/guide/accessions.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="accessions-and-where-they-re-looked-up">
+<h1>Accessions and where they’re looked up<a class="headerlink" href="#accessions-and-where-they-re-looked-up" title="Link to this heading"></a></h1>
+<p>geeneus works out what kind of accession you’ve given it from its format alone, then uses that to decide which database to ask. This page covers which formats work, how they’re routed, and a few special cases (PDB chains, isoform IDs and versions).</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">from</span><span class="w"> </span><span class="nn">geeneus</span><span class="w"> </span><span class="kn">import</span> <span class="n">Proteome</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span> <span class="o">=</span> <span class="n">Proteome</span><span class="o">.</span><span class="n">ProteinManager</span><span class="p">(</span><span class="s2">"your.email@example.com"</span><span class="p">)</span>
+</pre></div>
+</div>
+<section id="supported-formats">
+<h2>Supported formats<a class="headerlink" href="#supported-formats" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<colgroup>
+<col style="width: 8.0%" />
+<col style="width: 26.0%" />
+<col style="width: 26.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Code</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Examples</p></th>
+<th class="head"><p>Looked up at</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>0</p></td>
+<td><p>GI</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1842230</span></code>, <code class="docutils literal notranslate"><span class="pre">gi|61742777</span></code></p></td>
+<td><p>NCBI</p></td>
+</tr>
+<tr class="row-odd"><td><p>1</p></td>
+<td><p>RefSeq</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">NP_002736</span></code>, <code class="docutils literal notranslate"><span class="pre">XP_055766</span></code>, <code class="docutils literal notranslate"><span class="pre">WP_000001234</span></code></p></td>
+<td><p>NCBI</p></td>
+</tr>
+<tr class="row-even"><td><p>2</p></td>
+<td><p>UniProtKB/Swiss-Prot (mirrored by NCBI)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">P42685</span></code>, <code class="docutils literal notranslate"><span class="pre">Q13480</span></code></p></td>
+<td><p>NCBI, falling back to UniProt</p></td>
+</tr>
+<tr class="row-odd"><td><p>3</p></td>
+<td><p>DDBJ protein ID</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">BAG63611</span></code></p></td>
+<td><p>NCBI</p></td>
+</tr>
+<tr class="row-even"><td><p>4</p></td>
+<td><p>GenBank protein ID</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AAB29246</span></code>, <code class="docutils literal notranslate"><span class="pre">QHD43415</span></code></p></td>
+<td><p>NCBI</p></td>
+</tr>
+<tr class="row-odd"><td><p>5</p></td>
+<td><p>EMBL protein ID</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">CAA37887</span></code></p></td>
+<td><p>NCBI</p></td>
+</tr>
+<tr class="row-even"><td><p>6</p></td>
+<td><p>PDB entry or chain</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">2YMB_A</span></code></p></td>
+<td><p>translated to a GI, then NCBI</p></td>
+</tr>
+<tr class="row-odd"><td><p>7</p></td>
+<td><p>UniProtKB (not mirrored by NCBI)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">A6NC57</span></code>, <code class="docutils literal notranslate"><span class="pre">A0A023GPI8</span></code></p></td>
+<td><p>UniProt (or NCBI first, then UniProt, with <code class="docutils literal notranslate"><span class="pre">uniprotShortcut=False</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p>-2</p></td>
+<td><p>International Protein Index</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">IPI00018195</span></code></p></td>
+<td><p>nowhere - IPI was retired in 2011</p></td>
+</tr>
+<tr class="row-odd"><td><p>-1</p></td>
+<td><p>Unknown</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">PAXI_HUMAN</span></code>, <code class="docutils literal notranslate"><span class="pre">FAKETEST</span></code></p></td>
+<td><p>nowhere</p></td>
+</tr>
+</tbody>
+</table>
+<p>You can check how geeneus reads any accession with <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_ID_type" title="geeneus.Proteome.ProteinManager.get_ID_type"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_ID_type()</span></code></a>, which never makes a request:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_ID_type</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="go">[2, 'UniProtKB/Swiss-Prot']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_ID_type</span><span class="p">(</span><span class="s2">"A0A023GPI8"</span><span class="p">)</span>
+<span class="go">[7, 'UniProtKB/Swiss-Prot']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_ID_type</span><span class="p">(</span><span class="s2">"2YMB_A"</span><span class="p">)</span>
+<span class="go">[6, 'PDB']</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_ID_type</span><span class="p">(</span><span class="s2">"PAXI_HUMAN"</span><span class="p">)</span>
+<span class="go">[-1, 'Unknown protein accession type']</span>
+</pre></div>
+</div>
+<p>A negative code means geeneus won’t look the accession up at all. You’ll get <code class="docutils literal notranslate"><span class="pre">None</span></code> back from every function, plus a warning saying why.</p>
+<p>The whole accession has to match one of these formats (<code class="docutils literal notranslate"><span class="pre">NP_</span></code> followed by junk isn’t RefSeq, for example). UniProt accessions are checked against <a class="reference external" href="https://www.uniprot.org/help/accession_numbers">UniProt’s official format</a>, and the GenBank/EMBL/DDBJ split follows <a class="reference external" href="https://www.ncbi.nlm.nih.gov/genbank/acc_prefix/">NCBI’s protein prefix table</a>.</p>
+</section>
+<section id="case-prefixes-and-versions">
+<h2>Case, prefixes and versions<a class="headerlink" href="#case-prefixes-and-versions" title="Link to this heading"></a></h2>
+<p>Case never matters, GIs can be plain numbers or have a <code class="docutils literal notranslate"><span class="pre">gi|</span></code> prefix, and versioned accessions fetch that specific version:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence_length</span><span class="p">(</span><span class="s2">"np_002736"</span><span class="p">)</span>
+<span class="go">360</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence_length</span><span class="p">(</span><span class="s2">"gi|61742777"</span><span class="p">)</span>
+<span class="go">1025</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence_length</span><span class="p">(</span><span class="mi">1842230</span><span class="p">)</span>
+<span class="go">393</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_record_version</span><span class="p">(</span><span class="s2">"NP_002736"</span><span class="p">)</span>       <span class="c1"># unversioned gives you the latest...</span>
+<span class="go">'3'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_record_version</span><span class="p">(</span><span class="s2">"NP_002736.2"</span><span class="p">)</span>     <span class="c1"># ...but you can ask for an old one</span>
+<span class="go">'2'</span>
+</pre></div>
+</div>
+</section>
+<section id="uniprot-accessions-and-the-shortcut">
+<h2>UniProt accessions and the shortcut<a class="headerlink" href="#uniprot-accessions-and-the-shortcut" title="Link to this heading"></a></h2>
+<p>NCBI mirrors Swiss-Prot, so UniProt accessions that look like Swiss-Prot ones (6 characters, starting with O, P or Q - code 2 above) are looked up at NCBI first. If NCBI doesn’t have the record, or can’t be reached, geeneus falls back to UniProt instead.</p>
+<p>Other UniProt accessions (code 7) usually aren’t at NCBI, so by default they go straight to UniProt. That saves a pointless NCBI request for every one of them. If you’d rather NCBI was always tried first, turn the shortcut off:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">manager</span> <span class="o">=</span> <span class="n">Proteome</span><span class="o">.</span><span class="n">ProteinManager</span><span class="p">(</span><span class="s2">"your.email@example.com"</span><span class="p">,</span> <span class="n">uniprotShortcut</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Either way, your code doesn’t need to care where a record came from - all the functions behave the same. If you’re curious, <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_record_source" title="geeneus.Proteome.ProteinManager.get_record_source"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_record_source()</span></code></a> tells you:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_record_source</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="go">'NCBI'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_record_source</span><span class="p">(</span><span class="s2">"A6NC57"</span><span class="p">)</span>
+<span class="go">'UniProt'</span>
+</pre></div>
+</div>
+</section>
+<section id="isoform-ids">
+<h2>Isoform IDs<a class="headerlink" href="#isoform-ids" title="Link to this heading"></a></h2>
+<p>UniProt isoform IDs like <code class="docutils literal notranslate"><span class="pre">P42685-2</span></code> are accepted, but they give you the <em>canonical</em> record (that’s the behaviour geeneus has always had). The isoform sequences themselves are available from <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_isoforms" title="geeneus.Proteome.ProteinManager.get_isoforms"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_isoforms()</span></code></a>:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence</span><span class="p">(</span><span class="s2">"P42685-2"</span><span class="p">)</span> <span class="o">==</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_protein_sequence</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+<span class="go">True</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">name</span><span class="p">,</span> <span class="n">sequence</span> <span class="o">=</span> <span class="n">manager</span><span class="o">.</span><span class="n">get_isoforms</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)[</span><span class="s2">"P42685-2"</span><span class="p">]</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">name</span>
+<span class="go">'2'</span>
+</pre></div>
+</div>
+<p>Both IDs share one cached record, so asking for <code class="docutils literal notranslate"><span class="pre">P42685-2</span></code> after <code class="docutils literal notranslate"><span class="pre">P42685</span></code> costs nothing.</p>
+</section>
+<section id="pdb-chains">
+<h2>PDB chains<a class="headerlink" href="#pdb-chains" title="Link to this heading"></a></h2>
+<p>PDB IDs aren’t protein database accessions, so geeneus first asks NCBI which protein a PDB chain corresponds to, then fetches that protein. Batch functions translate all their chains together (up to 200 per request), so a long list of PDB chains doesn’t cost a request each. The translation is cached, so it only happens once per ID:</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"2YMB_A"</span><span class="p">)</span>
+<span class="go">'Chain A, MIT DOMAIN-CONTAINING PROTEIN 1'</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">run_translation</span><span class="p">(</span><span class="s2">"2YMB_A"</span><span class="p">)</span>       <span class="c1"># the GI it was translated to</span>
+<span class="go">'409973655'</span>
+</pre></div>
+</div>
+<p>A bare PDB entry ID like <code class="docutils literal notranslate"><span class="pre">2YMB</span></code> matches every chain in the structure, so there’s no single protein to give you. You’ll get <code class="docutils literal notranslate"><span class="pre">None</span></code> (and <code class="docutils literal notranslate"><span class="pre">run_translation</span></code> gives <code class="docutils literal notranslate"><span class="pre">-1</span></code>):</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">run_translation</span><span class="p">(</span><span class="s2">"2YMB"</span><span class="p">)</span>
+<span class="go">-1</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"2YMB"</span><span class="p">)</span> <span class="ow">is</span> <span class="kc">None</span>
+<span class="go">True</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="../quickstart.html" class="btn btn-neutral float-left" title="Getting started" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="records.html" class="btn btn-neutral float-right" title="What’s in a record" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

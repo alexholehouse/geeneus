@@ -1,0 +1,872 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Proteome &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="Data structures" href="datastructures.html" />
+    <link rel="prev" title="API reference" href="index.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current"><a class="reference internal" href="index.html">API reference</a><ul class="current">
+<li class="toctree-l2 current"><a class="current reference internal" href="#">Proteome</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#geeneus.Proteome.ProteinManager"><code class="docutils literal notranslate"><span class="pre">ProteinManager</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="datastructures.html">Data structures</a></li>
+<li class="toctree-l2"><a class="reference internal" href="genome.html">Genome</a></li>
+<li class="toctree-l2"><a class="reference internal" href="internals.html">Internals</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="index.html">API reference</a></li>
+      <li class="breadcrumb-item active">Proteome</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/api/proteome.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="module-geeneus.Proteome">
+<span id="proteome"></span><h1>Proteome<a class="headerlink" href="#module-geeneus.Proteome" title="Link to this heading"></a></h1>
+<p>Protein lookups by accession: the part of geeneus you actually use.</p>
+<p>Create a <a class="reference internal" href="#geeneus.Proteome.ProteinManager" title="geeneus.Proteome.ProteinManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">ProteinManager</span></code></a> and ask it about accessions. It works out
+which database to query, caches what comes back, and keeps every request
+within the servers’ rate limits:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">geeneus</span><span class="w"> </span><span class="kn">import</span> <span class="n">Proteome</span>
+
+<span class="n">manager</span> <span class="o">=</span> <span class="n">Proteome</span><span class="o">.</span><span class="n">ProteinManager</span><span class="p">(</span><span class="s2">"you@example.com"</span><span class="p">)</span>
+<span class="n">manager</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="s2">"P42685"</span><span class="p">)</span>
+</pre></div>
+</div>
+<dl class="py class">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">geeneus.Proteome.</span></span><span class="sig-name descname"><span class="pre">ProteinManager</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">email</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">cache</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">retry</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">uniprotShortcut</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">api_key</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager" title="Link to this definition"></a></dt>
+<dd><p>Queryable, caching store of protein records.</p>
+<p>Every per-accession method takes an accession in any supported format
+(GI, RefSeq, UniProt, GenBank/EMBL/DDBJ protein ID or PDB chain), in any
+case, downloads the record the first time it’s needed and answers from
+the cache after that.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>email</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>None</em>) – Your email address. NCBI asks for a contact address on every request
+so they can get in touch before blocking a misbehaving script (see
+<a class="reference external" href="https://www.ncbi.nlm.nih.gov/books/NBK25497/">https://www.ncbi.nlm.nih.gov/books/NBK25497/</a>). <code class="docutils literal notranslate"><span class="pre">None</span></code> works too,
+but please give one.</p></li>
+<li><p><strong>cache</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – If True (the default) each record is downloaded once and reused. If
+False, every lookup goes back to the server (batch functions still
+download each record only once per call).</p></li>
+<li><p><strong>retry</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>optional</em>) – How many times to retry a request that fails for a transient reason:
+a timeout, a dropped connection or HTTP 408/429/5xx. Retries back off
+exponentially (2, 4, 8 s and so on, capped at 60 s) and honour any
+<code class="docutils literal notranslate"><span class="pre">Retry-After</span></code> header the server sends. Defaults to 3.</p></li>
+<li><p><strong>uniprotShortcut</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><em>bool</em></a><em>, </em><em>optional</em>) – If True (the default), UniProt accessions NCBI isn’t expected to hold
+(type code 7, see <a class="reference internal" href="#geeneus.Proteome.ProteinManager.get_ID_type" title="geeneus.Proteome.ProteinManager.get_ID_type"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_ID_type()</span></code></a>) go straight to UniProt. If
+False, NCBI is always tried first.</p></li>
+<li><p><strong>api_key</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>None</em><em>, </em><em>optional</em>) – NCBI API key. Raises NCBI’s limit from 3 to 10 requests per second
+(see <a class="reference external" href="https://ncbiinsights.ncbi.nlm.nih.gov/2017/11/02/new-api-keys-for-the-e-utilities/">https://ncbiinsights.ncbi.nlm.nih.gov/2017/11/02/new-api-keys-for-the-e-utilities/</a>).</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.datastore">
+<span class="sig-name descname"><span class="pre">datastore</span></span><a class="headerlink" href="#geeneus.Proteome.ProteinManager.datastore" title="Link to this definition"></a></dt>
+<dd><p>The cache and lookup machinery behind the manager.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="internals.html#geeneus.backend.ProteinParser.ProteinRequestParser" title="geeneus.backend.ProteinParser.ProteinRequestParser">geeneus.backend.ProteinParser.ProteinRequestParser</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.keys">
+<span class="sig-name descname"><span class="pre">keys</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.keys"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.keys" title="Link to this definition"></a></dt>
+<dd><p>List the accessions held in the datastore.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Upper-case accessions, as they’re stored. UniProt isoform IDs are
+stored under their canonical accession (<code class="docutils literal notranslate"><span class="pre">P42685-2</span></code> becomes
+<code class="docutils literal notranslate"><span class="pre">P42685</span></code>) and PDB IDs under the GI they translate to.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a> of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.accession_classes">
+<span class="sig-name descname"><span class="pre">accession_classes</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.accession_classes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.accession_classes" title="Link to this definition"></a></dt>
+<dd><p>List the accession type names <a class="reference internal" href="#geeneus.Proteome.ProteinManager.get_other_accessions" title="geeneus.Proteome.ProteinManager.get_other_accessions"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_other_accessions()</span></code></a> can report.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Each type name once, plus <code class="docutils literal notranslate"><span class="pre">&quot;Swissprot-Locus&quot;</span></code> for UniProt
+entry names such as <code class="docutils literal notranslate"><span class="pre">FRK_HUMAN</span></code>.</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a> of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.has_key">
+<span class="sig-name descname"><span class="pre">has_key</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.has_key"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.has_key" title="Link to this definition"></a></dt>
+<dd><p>Check whether a record is already in the datastore.</p>
+<p>Never downloads anything.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if the record has been fetched (or loaded) already.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.error">
+<span class="sig-name descname"><span class="pre">error</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.error"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.error" title="Link to this definition"></a></dt>
+<dd><p>Check whether a stored record hit an error when it was downloaded.</p>
+<p>Never downloads anything.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if fetching the record failed (e.g. the server was
+unreachable even after retrying), False if it didn’t, and None
+if the record hasn’t been fetched yet or the accession is
+invalid.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.exists">
+<span class="sig-name descname"><span class="pre">exists</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.exists"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.exists" title="Link to this definition"></a></dt>
+<dd><p>Check whether a stored record turned out to be a real protein record.</p>
+<p>Never downloads anything.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>True if the database returned a protein record, False if we
+asked and it had none (or the lookup failed), and None if the
+record hasn’t been fetched yet or the accession is invalid.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)">bool</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.purge">
+<span class="sig-name descname"><span class="pre">purge</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.purge"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.purge" title="Link to this definition"></a></dt>
+<dd><p>Empty the datastore.</p>
+<p>Handy in long-running scripts, where the cache would otherwise keep
+every record ever fetched in memory.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.datastore_size">
+<span class="sig-name descname"><span class="pre">datastore_size</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.datastore_size"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.datastore_size" title="Link to this definition"></a></dt>
+<dd><p>Count the records in the datastore.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Number of stored records, including ones that turned out not to
+exist (they’re cached too, so we don’t ask again).</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.load_local_uniprot_xml">
+<span class="sig-name descname"><span class="pre">load_local_uniprot_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.load_local_uniprot_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.load_local_uniprot_xml" title="Link to this definition"></a></dt>
+<dd><p>Load every entry from a UniProt XML file into the datastore.</p>
+<p>The file is read incrementally, so big downloads don’t need to fit in
+memory. No network requests are made, apart from InterPro if you later
+ask for domains.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>Path</em>) – UniProt XML file (e.g. a download from <a class="reference external" href="https://www.uniprot.org">https://www.uniprot.org</a>).</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Number of entries loaded. Each one is stored under its primary
+accession; unusable entries are skipped with a warning.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.save_datastore">
+<span class="sig-name descname"><span class="pre">save_datastore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.save_datastore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.save_datastore" title="Link to this definition"></a></dt>
+<dd><p>Save the datastore to disk.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>Path</em>) – Where to save it. <code class="docutils literal notranslate"><span class="pre">.pi</span></code> is appended unless the name already
+ends with it.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The file written.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Path</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.load_datastore">
+<span class="sig-name descname"><span class="pre">load_datastore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.load_datastore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.load_datastore" title="Link to this definition"></a></dt>
+<dd><p>Replace the datastore with one written by <a class="reference internal" href="#geeneus.Proteome.ProteinManager.save_datastore" title="geeneus.Proteome.ProteinManager.save_datastore"><code class="xref py py-meth docutils literal notranslate"><span class="pre">save_datastore()</span></code></a>.</p>
+<p>Only load files you created yourself: datastores are pickles, and
+unpickling a file can run arbitrary code.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>Path</em>) – File written by <a class="reference internal" href="#geeneus.Proteome.ProteinManager.save_datastore" title="geeneus.Proteome.ProteinManager.save_datastore"><code class="xref py py-meth docutils literal notranslate"><span class="pre">save_datastore()</span></code></a>.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(in Python v3.15)"><strong>TypeError</strong></a> – If the file doesn’t contain a geeneus datastore.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.load_datatore">
+<span class="sig-name descname"><span class="pre">load_datatore</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">filename</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(in Python v3.15)"><span class="pre">Path</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.load_datatore"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.load_datatore" title="Link to this definition"></a></dt>
+<dd><p>Misspelled alias of <a class="reference internal" href="#geeneus.Proteome.ProteinManager.load_datastore" title="geeneus.Proteome.ProteinManager.load_datastore"><code class="xref py py-meth docutils literal notranslate"><span class="pre">load_datastore()</span></code></a>, kept so old scripts keep working.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>filename</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><em>Path</em>) – File written by <a class="reference internal" href="#geeneus.Proteome.ProteinManager.save_datastore" title="geeneus.Proteome.ProteinManager.save_datastore"><code class="xref py py-meth docutils literal notranslate"><span class="pre">save_datastore()</span></code></a>.</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_record_source">
+<span class="sig-name descname"><span class="pre">get_record_source</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_record_source"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_record_source" title="Link to this definition"></a></dt>
+<dd><p>Say which database a record came from.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">&quot;NCBI&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;UniProt&quot;</span></code>.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_record_creation_date">
+<span class="sig-name descname"><span class="pre">get_record_creation_date</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_record_creation_date"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_record_creation_date" title="Link to this definition"></a></dt>
+<dd><p>Get the date the record was created.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The date as the source database writes it: <code class="docutils literal notranslate"><span class="pre">&quot;01-NOV-1995&quot;</span></code>
+for NCBI records and <code class="docutils literal notranslate"><span class="pre">&quot;1995-11-01&quot;</span></code> for UniProt ones.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_protein_name">
+<span class="sig-name descname"><span class="pre">get_protein_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_protein_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_protein_name" title="Link to this definition"></a></dt>
+<dd><p>Get the protein’s name.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The name. For NCBI records it’s the record’s definition line
+(e.g. <code class="docutils literal notranslate"><span class="pre">&quot;p21</span> <span class="pre">[Homo</span> <span class="pre">sapiens]&quot;</span></code>), except for the Swiss-Prot
+records NCBI mirrors, where it’s everything after
+<code class="docutils literal notranslate"><span class="pre">RecName:</span> <span class="pre">Full=</span></code> (so it can include <code class="docutils literal notranslate"><span class="pre">AltName</span></code> sections too).
+For UniProt records it’s the recommended (or submitted) full
+name.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_record_version">
+<span class="sig-name descname"><span class="pre">get_record_version</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_record_version"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_record_version" title="Link to this definition"></a></dt>
+<dd><p>Get the record’s sequence version.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The version number as a string (<code class="docutils literal notranslate"><span class="pre">&quot;1&quot;</span></code> for unversioned records).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_protein_sequence">
+<span class="sig-name descname"><span class="pre">get_protein_sequence</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_protein_sequence"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_protein_sequence" title="Link to this definition"></a></dt>
+<dd><p>Get the primary amino acid sequence.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession. Isoform IDs (<code class="docutils literal notranslate"><span class="pre">P42685-2</span></code>) give the canonical
+sequence; use <a class="reference internal" href="#geeneus.Proteome.ProteinManager.get_isoforms" title="geeneus.Proteome.ProteinManager.get_isoforms"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_isoforms()</span></code></a> for the isoform itself.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The sequence, in lower case.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_raw_xml">
+<span class="sig-name descname"><span class="pre">get_raw_xml</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_raw_xml"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_raw_xml" title="Link to this definition"></a></dt>
+<dd><p>Get the raw record behind an accession.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>For NCBI records, the parsed GBSeq record (a dictionary-like
+<code class="docutils literal notranslate"><span class="pre">Bio.Entrez</span></code> object, so <code class="docutils literal notranslate"><span class="pre">record[&quot;GBSeq_moltype&quot;]</span></code> works). For
+UniProt records, the entry’s XML as a string.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)">object</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_variants">
+<span class="sig-name descname"><span class="pre">get_variants</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_variants"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_variants" title="Link to this definition"></a></dt>
+<dd><p>Get the protein’s annotated sequence variants.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><p>One dictionary per variant (a variant listing several
+alternative residues gives one dictionary each), with keys:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">location</span></code></dt><dd><p>1-based position of the first changed residue (int).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">original</span></code></dt><dd><p>Original residue(s), upper case. For deletions this is the
+whole deleted segment.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">mutant</span></code></dt><dd><p>Replacement residue(s), or <code class="docutils literal notranslate"><span class="pre">&quot;-&quot;</span></code> for a deletion.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">type</span></code></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;Deletion&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Insertion&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Insertion</span> <span class="pre">&amp;</span> <span class="pre">substitution&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;Deletion</span> <span class="pre">&amp;</span> <span class="pre">substitution&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Substitution</span> <span class="pre">(single)&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;Substitution</span> <span class="pre">(double)&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;Substitution</span> <span class="pre">(N)&quot;</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">variant</span></code></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;Original</span> <span class="pre">-&gt;</span> <span class="pre">Mutant&quot;</span></code> summary (empty for deletions).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">notes</span></code></dt><dd><p>The record’s annotation text (its format depends on the
+source database).</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a> of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_geneID">
+<span class="sig-name descname"><span class="pre">get_geneID</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_geneID"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_geneID" title="Link to this definition"></a></dt>
+<dd><p>Get the NCBI GeneID of the gene encoding the protein.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The GeneID, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if the record doesn’t give one.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_gene_name">
+<span class="sig-name descname"><span class="pre">get_gene_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_gene_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_gene_name" title="Link to this definition"></a></dt>
+<dd><p>Get the name of the gene encoding the protein.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The gene name, or <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if the record doesn’t give one.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_gene_locus">
+<span class="sig-name descname"><span class="pre">get_gene_locus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_gene_locus"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_gene_locus" title="Link to this definition"></a></dt>
+<dd><p>Get where the protein’s gene sits in the genome.</p>
+<p>The locus comes from NCBI’s Gene database, looked up by the record’s
+GeneID (see <a class="reference internal" href="#geeneus.Proteome.ProteinManager.get_geneID" title="geeneus.Proteome.ProteinManager.get_geneID"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_geneID()</span></code></a>). So it’s the same whichever database
+the record came from, and every isoform of a gene shares it. The
+first call for each gene makes one request to NCBI and the answer’s
+cached; <a class="reference internal" href="#geeneus.Proteome.ProteinManager.batch_get_gene_locus" title="geeneus.Proteome.ProteinManager.batch_get_gene_locus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">batch_get_gene_locus()</span></code></a> looks up lots of genes together.
+Loci aren’t saved by <a class="reference internal" href="#geeneus.Proteome.ProteinManager.save_datastore" title="geeneus.Proteome.ProteinManager.save_datastore"><code class="xref py py-meth docutils literal notranslate"><span class="pre">save_datastore()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><p>A dictionary with keys:</p>
+<dl>
+<dt><code class="docutils literal notranslate"><span class="pre">gene_id</span></code></dt><dd><p>The GeneID it was looked up by (str).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">chromosome</span></code></dt><dd><p>e.g. <code class="docutils literal notranslate"><span class="pre">&quot;22&quot;</span></code>. <code class="docutils literal notranslate"><span class="pre">&quot;X,</span> <span class="pre">Y&quot;</span></code> for genes in the pseudoautosomal
+regions, and <code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if NCBI doesn’t give one (e.g. viruses).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">map_location</span></code></dt><dd><p>The cytogenetic band, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;22q11.22&quot;</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;&quot;</span></code> if NCBI
+doesn’t give one).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">locations</span></code></dt><dd><p>One dictionary per place the gene is annotated on the current
+reference assembly. Usually that’s one, but pseudoautosomal
+genes have two and unannotated genes none. Each has:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">chromosome</span></code></dt><dd><p>e.g. <code class="docutils literal notranslate"><span class="pre">&quot;22&quot;</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">accession</span></code></dt><dd><p>The chromosome’s sequence accession, e.g.
+<code class="docutils literal notranslate"><span class="pre">&quot;NC_000022.11&quot;</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">start</span></code>, <code class="docutils literal notranslate"><span class="pre">stop</span></code></dt><dd><p>1-based, inclusive (int). <code class="docutils literal notranslate"><span class="pre">start</span></code> is always the smaller,
+whichever strand the gene is on.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">strand</span></code></dt><dd><p><code class="docutils literal notranslate"><span class="pre">&quot;+&quot;</span></code> or <code class="docutils literal notranslate"><span class="pre">&quot;-&quot;</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">exon_count</span></code></dt><dd><p>Number of exons (int).</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p>None if there’s no record, the record has no GeneID (common for
+GenBank-only and viral proteins), or NCBI Gene couldn’t supply the
+locus (asking again later will retry).</p>
+</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_taxonomy">
+<span class="sig-name descname"><span class="pre">get_taxonomy</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_taxonomy"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_taxonomy" title="Link to this definition"></a></dt>
+<dd><p>Get the source organism’s lineage.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Lineage from the root down (e.g. <code class="docutils literal notranslate"><span class="pre">[&quot;eukaryota&quot;,</span> <span class="pre">&quot;metazoa&quot;,</span>
+<span class="pre">...]</span></code>), lower case whichever database it came from.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a> of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_domains">
+<span class="sig-name descname"><span class="pre">get_domains</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_domains"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_domains" title="Link to this definition"></a></dt>
+<dd><p>Get the protein’s Pfam domains.</p>
+<p>NCBI records carry their Pfam annotations, so those are free. UniProt
+records don’t, so the first call for a UniProt-derived record makes
+one request to InterPro (Pfam’s home since the Pfam website was
+retired) and caches the answer.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><p>One dictionary per domain, sorted by start position, with keys:</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">start</span></code></dt><dd><p>1-based start position (int).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">stop</span></code></dt><dd><p>1-based end position, inclusive (int).</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">type</span></code></dt><dd><p>Always <code class="docutils literal notranslate"><span class="pre">&quot;pfam&quot;</span></code>.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">accession</span></code></dt><dd><p>The protein accession the domain was annotated on.</p>
+</dd>
+<dt><code class="docutils literal notranslate"><span class="pre">label</span></code></dt><dd><p>The Pfam family’s short name, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;SH2&quot;</span></code>.</p>
+</dd>
+</dl>
+<p>None if there’s no record, or if InterPro couldn’t be reached
+(asking again later will retry).</p>
+</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a> of <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_species">
+<span class="sig-name descname"><span class="pre">get_species</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_species"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_species" title="Link to this definition"></a></dt>
+<dd><p>Get the species the protein comes from.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Scientific name, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;Homo</span> <span class="pre">sapiens&quot;</span></code>.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_host">
+<span class="sig-name descname"><span class="pre">get_host</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_host"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_host" title="Link to this definition"></a></dt>
+<dd><p>Get the host organism of a viral protein.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>e.g. <code class="docutils literal notranslate"><span class="pre">&quot;Homo</span> <span class="pre">sapiens</span> <span class="pre">(Human)&quot;</span></code>, or <code class="docutils literal notranslate"><span class="pre">&quot;N/A&quot;</span></code> for non-viral
+proteins.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_other_accessions">
+<span class="sig-name descname"><span class="pre">get_other_accessions</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_other_accessions"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_other_accessions" title="Link to this definition"></a></dt>
+<dd><p>Get the other accessions the protein is known by.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Sorted <code class="docutils literal notranslate"><span class="pre">(accession</span> <span class="pre">type,</span> <span class="pre">accession)</span></code> pairs. Types come from the
+vocabulary in <a class="reference internal" href="#geeneus.Proteome.ProteinManager.accession_classes" title="geeneus.Proteome.ProteinManager.accession_classes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">accession_classes()</span></code></a>. UniProt records list far
+more cross-references (EMBL/GenBank protein IDs, RefSeq) than
+NCBI’s copies do.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a> of (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>, <a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a>) or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_protein_sequence_length">
+<span class="sig-name descname"><span class="pre">get_protein_sequence_length</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_protein_sequence_length"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_protein_sequence_length" title="Link to this definition"></a></dt>
+<dd><p>Get the length of the primary sequence.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Number of residues.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_ID_type">
+<span class="sig-name descname"><span class="pre">get_ID_type</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_ID_type"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_ID_type" title="Link to this definition"></a></dt>
+<dd><p>Work out what kind of accession something is, without looking it up.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">[type</span> <span class="pre">code,</span> <span class="pre">type</span> <span class="pre">name]</span></code>. Codes: -2 IPI (retired, can’t be
+looked up), -1 unknown, 0 GI, 1 RefSeq, 2 UniProt (mirrored by
+NCBI), 3 DDBJ, 4 GenBank, 5 EMBL, 6 PDB and 7 UniProt (not
+mirrored by NCBI).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)">list</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.get_isoforms">
+<span class="sig-name descname"><span class="pre">get_isoforms</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ID</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.get_isoforms"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.get_isoforms" title="Link to this definition"></a></dt>
+<dd><p>Get the protein’s alternative isoforms.</p>
+<p>Isoform sequences are rebuilt from the record’s splice-variant
+annotations, so this never needs an extra request.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>ID</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accession.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Maps each isoform ID (e.g. <code class="docutils literal notranslate"><span class="pre">&quot;P42685-2&quot;</span></code>) to <code class="docutils literal notranslate"><span class="pre">[isoform</span> <span class="pre">name,</span>
+<span class="pre">sequence]</span></code>, sequence in lower case. The canonical isoform isn’t
+included, and isoforms whose annotation doesn’t fit the sequence
+are left out with a warning.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)">dict</a> or None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.run_translation">
+<span class="sig-name descname"><span class="pre">run_translation</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">Acc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.run_translation"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.run_translation" title="Link to this definition"></a></dt>
+<dd><p>Translate an accession (usually a PDB chain) into a GI.</p>
+<p>Uses NCBI’s esearch; successful translations are cached.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>Acc</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Accession, e.g. <code class="docutils literal notranslate"><span class="pre">&quot;2YMB_A&quot;</span></code>.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>The GI, or -1 if the search failed or didn’t match exactly one
+protein (a bare PDB ID like <code class="docutils literal notranslate"><span class="pre">&quot;2YMB&quot;</span></code> matches every chain).</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)">str</a> or <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)">int</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.batch_get_protein_sequence">
+<span class="sig-name descname"><span class="pre">batch_get_protein_sequence</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">IDList</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><span class="pre">Iterable</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="datastructures.html#geeneus.backend.DataStructures.CaseInsensitiveDict" title="geeneus.backend.DataStructures.CaseInsensitiveDict"><span class="pre">CaseInsensitiveDict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.batch_get_protein_sequence"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.batch_get_protein_sequence" title="Link to this definition"></a></dt>
+<dd><p>Get the sequences of many proteins in as few requests as possible.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>IDList</strong> (<em>iterable</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accessions.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Read-only <code class="docutils literal notranslate"><span class="pre">{accession:</span> <span class="pre">sequence}</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> for accessions with
+no usable record.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="datastructures.html#geeneus.backend.DataStructures.CaseInsensitiveDict" title="geeneus.backend.DataStructures.CaseInsensitiveDict">CaseInsensitiveDict</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.batch_get_protein_name">
+<span class="sig-name descname"><span class="pre">batch_get_protein_name</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">IDList</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><span class="pre">Iterable</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="datastructures.html#geeneus.backend.DataStructures.CaseInsensitiveDict" title="geeneus.backend.DataStructures.CaseInsensitiveDict"><span class="pre">CaseInsensitiveDict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.batch_get_protein_name"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.batch_get_protein_name" title="Link to this definition"></a></dt>
+<dd><p>Get the names of many proteins in as few requests as possible.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>IDList</strong> (<em>iterable</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accessions.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Read-only <code class="docutils literal notranslate"><span class="pre">{accession:</span> <span class="pre">protein</span> <span class="pre">name}</span></code>; <code class="docutils literal notranslate"><span class="pre">None</span></code> for accessions
+with no usable record.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="datastructures.html#geeneus.backend.DataStructures.CaseInsensitiveDict" title="geeneus.backend.DataStructures.CaseInsensitiveDict">CaseInsensitiveDict</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.batch_get_variants">
+<span class="sig-name descname"><span class="pre">batch_get_variants</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">IDList</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><span class="pre">Iterable</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="datastructures.html#geeneus.backend.DataStructures.CaseInsensitiveDict" title="geeneus.backend.DataStructures.CaseInsensitiveDict"><span class="pre">CaseInsensitiveDict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.batch_get_variants"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.batch_get_variants" title="Link to this definition"></a></dt>
+<dd><p>Get the variants of many proteins in as few requests as possible.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>IDList</strong> (<em>iterable</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accessions.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Read-only <code class="docutils literal notranslate"><span class="pre">{accession:</span> <span class="pre">variant</span> <span class="pre">list}</span></code> (see
+<a class="reference internal" href="#geeneus.Proteome.ProteinManager.get_variants" title="geeneus.Proteome.ProteinManager.get_variants"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_variants()</span></code></a> for the format); <code class="docutils literal notranslate"><span class="pre">None</span></code> for accessions
+with no usable record.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="datastructures.html#geeneus.backend.DataStructures.CaseInsensitiveDict" title="geeneus.backend.DataStructures.CaseInsensitiveDict">CaseInsensitiveDict</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="geeneus.Proteome.ProteinManager.batch_get_gene_locus">
+<span class="sig-name descname"><span class="pre">batch_get_gene_locus</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">IDList</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><span class="pre">Iterable</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><span class="pre">object</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="datastructures.html#geeneus.backend.DataStructures.CaseInsensitiveDict" title="geeneus.backend.DataStructures.CaseInsensitiveDict"><span class="pre">CaseInsensitiveDict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><span class="pre">dict</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="reference internal" href="../_modules/geeneus/Proteome.html#ProteinManager.batch_get_gene_locus"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#geeneus.Proteome.ProteinManager.batch_get_gene_locus" title="Link to this definition"></a></dt>
+<dd><p>Get the gene loci of many proteins in as few requests as possible.</p>
+<p>The records are fetched in batches as usual, then every gene they
+name is looked up in NCBI Gene together (up to 200 genes per
+request), so isoforms of one gene cost a single lookup.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>IDList</strong> (<em>iterable</em><em> of </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> or </em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>) – Accessions.</p>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><p>Read-only <code class="docutils literal notranslate"><span class="pre">{accession:</span> <span class="pre">locus}</span></code> (see <a class="reference internal" href="#geeneus.Proteome.ProteinManager.get_gene_locus" title="geeneus.Proteome.ProteinManager.get_gene_locus"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_gene_locus()</span></code></a> for
+the format); <code class="docutils literal notranslate"><span class="pre">None</span></code> where there’s no locus.</p>
+</dd>
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference internal" href="datastructures.html#geeneus.backend.DataStructures.CaseInsensitiveDict" title="geeneus.backend.DataStructures.CaseInsensitiveDict">CaseInsensitiveDict</a></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="index.html" class="btn btn-neutral float-left" title="API reference" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="datastructures.html" class="btn btn-neutral float-right" title="Data structures" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

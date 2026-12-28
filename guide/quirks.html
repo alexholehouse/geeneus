@@ -1,0 +1,173 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quirks and known limitations &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="next" title="API reference" href="../api/index.html" />
+    <link rel="prev" title="How it works" href="how_it_works.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="how_it_works.html">How it works</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Quirks and known limitations</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#differences-between-ncbi-and-uniprot-records">Differences between NCBI and UniProt records</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#domains-for-uniprot-accessions-found-at-ncbi">Domains for UniProt accessions found at NCBI</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#isoform-ids-give-the-canonical-record">Isoform IDs give the canonical record</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#isoforms-that-can-t-be-rebuilt">Isoforms that can’t be rebuilt</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#retired-databases">Retired databases</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#failures-are-cached">Failures are cached</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#genes">Genes</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Quirks and known limitations</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="../_sources/guide/quirks.rst.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="quirks-and-known-limitations">
+<h1>Quirks and known limitations<a class="headerlink" href="#quirks-and-known-limitations" title="Link to this heading"></a></h1>
+<p>NCBI and UniProt don’t always agree, and geeneus can only smooth over so much. Here’s what’s worth knowing.</p>
+<section id="differences-between-ncbi-and-uniprot-records">
+<h2>Differences between NCBI and UniProt records<a class="headerlink" href="#differences-between-ncbi-and-uniprot-records" title="Link to this heading"></a></h2>
+<p>Most fields come back in identical formats whichever database a record came from, but a few reflect their source:</p>
+<p><strong>Creation dates.</strong> NCBI writes <code class="docutils literal notranslate"><span class="pre">&quot;01-NOV-1995&quot;</span></code> and UniProt writes <code class="docutils literal notranslate"><span class="pre">&quot;1995-11-01&quot;</span></code>. geeneus passes them through as they are.</p>
+<p><strong>Variant notes.</strong> The <code class="docutils literal notranslate"><span class="pre">notes</span></code> field of each variant is the source database’s own text. For example, NCBI gives <code class="docutils literal notranslate"><span class="pre">&quot;(in</span> <span class="pre">dbSNP:rs34704018).</span> <span class="pre">/evidence=ECO:0000269|PubMed:17344846.</span> <span class="pre">/id=VAR_041702.&quot;</span></code> where UniProt gives <code class="docutils literal notranslate"><span class="pre">&quot;In</span> <span class="pre">dbSNP:rs34704018.</span> <span class="pre">id=VAR_041702&quot;</span></code>. The location, residues and type always agree.</p>
+<p><strong>Protein names.</strong> For the Swiss-Prot records NCBI mirrors, the name includes the alternative names (<code class="docutils literal notranslate"><span class="pre">&quot;Tyrosine-protein</span> <span class="pre">kinase</span> <span class="pre">FRK;</span> <span class="pre">AltName:</span> <span class="pre">...&quot;</span></code>), while UniProt records give just the recommended name.</p>
+<p><strong>Species.</strong> The two databases sometimes name strains differently. HIV-1’s Vpu, for example, is <code class="docutils literal notranslate"><span class="pre">&quot;Human</span> <span class="pre">immunodeficiency</span> <span class="pre">virus</span> <span class="pre">type</span> <span class="pre">1</span> <span class="pre">(BRU</span> <span class="pre">ISOLATE)&quot;</span></code> at NCBI and <code class="docutils literal notranslate"><span class="pre">&quot;Human</span> <span class="pre">immunodeficiency</span> <span class="pre">virus</span> <span class="pre">type</span> <span class="pre">1</span> <span class="pre">group</span> <span class="pre">M</span> <span class="pre">subtype</span> <span class="pre">B</span> <span class="pre">(isolate</span> <span class="pre">BRU/LAI)&quot;</span></code> at UniProt.</p>
+<p><strong>Other accessions.</strong> UniProt records list many more cross-references (GenBank/EMBL/DDBJ protein IDs, RefSeq) than NCBI’s copies do.</p>
+</section>
+<section id="domains-for-uniprot-accessions-found-at-ncbi">
+<h2>Domains for UniProt accessions found at NCBI<a class="headerlink" href="#domains-for-uniprot-accessions-found-at-ncbi" title="Link to this heading"></a></h2>
+<p>UniProt accessions that NCBI mirrors (like <code class="docutils literal notranslate"><span class="pre">P42685</span></code>) are fetched from NCBI, and NCBI’s copies of Swiss-Prot records usually don’t carry Pfam annotations. So <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_domains" title="geeneus.Proteome.ProteinManager.get_domains"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_domains()</span></code></a> often gives <code class="docutils literal notranslate"><span class="pre">[]</span></code> for them, even though the same protein fetched from UniProt would have domains (via InterPro). Accessions that NCBI doesn’t mirror go to UniProt and aren’t affected.</p>
+</section>
+<section id="isoform-ids-give-the-canonical-record">
+<h2>Isoform IDs give the canonical record<a class="headerlink" href="#isoform-ids-give-the-canonical-record" title="Link to this heading"></a></h2>
+<p>Asking for <code class="docutils literal notranslate"><span class="pre">P42685-2</span></code> gives you <code class="docutils literal notranslate"><span class="pre">P42685</span></code>’s record, not isoform 2’s sequence. Use <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.get_isoforms" title="geeneus.Proteome.ProteinManager.get_isoforms"><code class="xref py py-meth docutils literal notranslate"><span class="pre">get_isoforms()</span></code></a> for the isoform itself (see <a class="reference internal" href="accessions.html"><span class="doc">Accessions and where they’re looked up</span></a>).</p>
+</section>
+<section id="isoforms-that-can-t-be-rebuilt">
+<h2>Isoforms that can’t be rebuilt<a class="headerlink" href="#isoforms-that-can-t-be-rebuilt" title="Link to this heading"></a></h2>
+<p>Now and then a record’s splice annotations don’t fit its own sequence (usually because the annotation was written against an older version of the sequence). Rather than give you a wrong sequence, geeneus leaves that isoform out and logs a warning. Some records also mention isoforms without describing how to build them, and those can’t be rebuilt at all.</p>
+</section>
+<section id="retired-databases">
+<h2>Retired databases<a class="headerlink" href="#retired-databases" title="Link to this heading"></a></h2>
+<p>IPI accessions are recognised but never looked up, because the IPI database was shut down in 2011. Pfam’s own website has also been retired, which is why domains for UniProt records now come from InterPro.</p>
+</section>
+<section id="failures-are-cached">
+<h2>Failures are cached<a class="headerlink" href="#failures-are-cached" title="Link to this heading"></a></h2>
+<p>If a record couldn’t be fetched (say NCBI was down), that failure is cached like any other record, so asking again in the same session won’t retry it. Call <a class="reference internal" href="../api/proteome.html#geeneus.Proteome.ProteinManager.purge" title="geeneus.Proteome.ProteinManager.purge"><code class="xref py py-meth docutils literal notranslate"><span class="pre">purge()</span></code></a> (or use a fresh manager) to try again.</p>
+</section>
+<section id="genes">
+<h2>Genes<a class="headerlink" href="#genes" title="Link to this heading"></a></h2>
+<p><a class="reference internal" href="../api/genome.html#geeneus.Genome.GeneManager" title="geeneus.Genome.GeneManager"><code class="xref py py-class docutils literal notranslate"><span class="pre">GeneManager</span></code></a> exists but isn’t implemented, and raises <a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#NotImplementedError" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">NotImplementedError</span></code></a> if you try to make one. geeneus is a protein tool for now.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="how_it_works.html" class="btn btn-neutral float-left" title="How it works" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="../api/index.html" class="btn btn-neutral float-right" title="API reference" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

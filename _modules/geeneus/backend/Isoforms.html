@@ -1,0 +1,344 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>geeneus.backend.Isoforms &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">geeneus.backend.Isoforms</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for geeneus.backend.Isoforms</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Isoform sequence reconstruction (private)</span>
+<span class="c1">#</span>
+<span class="c1"># Copyright 2012-2026 by Alex Holehouse - see LICENSE for more info</span>
+<span class="c1"># Contact at alex.holehouse@wustl.edu</span>
+
+<span class="sd">"""Rebuild isoform sequences from splice-variant annotations.</span>
+
+<span class="sd">Both NCBI (GenPept) and UniProt records describe each alternative isoform as</span>
+<span class="sd">a set of splice events (``VSP_xxxxxx`` IDs) applied to the canonical sequence,</span>
+<span class="sd">where every event either removes a region ("Missing") or swaps it for new</span>
+<span class="sd">residues. All event coordinates refer to the *canonical* sequence, so an</span>
+<span class="sd">isoform is built by walking along the canonical sequence once and splicing in</span>
+<span class="sd">each event in order. This replaces the original offset-vector algorithm with</span>
+<span class="sd">something linear in sequence length that's much easier to check.</span>
+
+<span class="sd">This module is pure computation; the NCBI and UniProt parsers turn their own</span>
+<span class="sd">record formats into ``SpliceEvent`` and ``IsoformDescription`` objects.</span>
+<span class="sd">"""</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Mapping</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+
+<div class="viewcode-block" id="IsoformAnnotationError">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Isoforms.IsoformAnnotationError">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">IsoformAnnotationError</span><span class="p">(</span><span class="ne">Exception</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Raised when splice annotations can't be turned into a sequence."""</span></div>
+
+
+
+<div class="viewcode-block" id="SpliceEvent">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Isoforms.SpliceEvent">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">SpliceEvent</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""One splice event, in canonical-sequence coordinates.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    event_id : str</span>
+<span class="sd">        UniProt splice event ID, e.g. ``"VSP_056496"``.</span>
+<span class="sd">    start : int</span>
+<span class="sd">        0-based index of the first canonical residue the event changes.</span>
+<span class="sd">    stop : int</span>
+<span class="sd">        0-based, exclusive index of the end of the changed region.</span>
+<span class="sd">    replacement : str</span>
+<span class="sd">        Residues found in the isoform in place of ``canonical[start:stop]``.</span>
+<span class="sd">        An empty string means the region is missing from the isoform.</span>
+<span class="sd">    original : str or None</span>
+<span class="sd">        Canonical residues as written in the annotation, used as a sanity</span>
+<span class="sd">        check. None when the annotation doesn't spell them out (e.g. for</span>
+<span class="sd">        "Missing" events).</span>
+<span class="sd">    """</span>
+
+    <span class="n">event_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">start</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">stop</span><span class="p">:</span> <span class="nb">int</span>
+    <span class="n">replacement</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">original</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span></div>
+
+
+
+<div class="viewcode-block" id="IsoformDescription">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Isoforms.IsoformDescription">[docs]</a>
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">IsoformDescription</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""An isoform, described as a set of splice events.</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    isoform_id : str</span>
+<span class="sd">        Isoform accession, e.g. ``"P42685-2"``.</span>
+<span class="sd">    name : str</span>
+<span class="sd">        Isoform name as given by UniProt, e.g. ``"2"`` or ``"Beta-4B"``.</span>
+<span class="sd">    event_ids : tuple of str</span>
+<span class="sd">        The splice events that turn the canonical sequence into this isoform.</span>
+<span class="sd">    """</span>
+
+    <span class="n">isoform_id</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">name</span><span class="p">:</span> <span class="nb">str</span>
+    <span class="n">event_ids</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_event_fits</span><span class="p">(</span><span class="n">canonical_sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">event</span><span class="p">:</span> <span class="n">SpliceEvent</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Check a splice event lies within the sequence and matches it.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    canonical_sequence : str</span>
+<span class="sd">        The canonical sequence the event refers to.</span>
+<span class="sd">    event : SpliceEvent</span>
+<span class="sd">        Event to check.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    IsoformAnnotationError</span>
+<span class="sd">        If the event's coordinates fall outside the sequence or its annotated</span>
+<span class="sd">        original residues differ from the canonical sequence.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="n">event</span><span class="o">.</span><span class="n">start</span> <span class="o">&lt;</span> <span class="n">event</span><span class="o">.</span><span class="n">stop</span> <span class="o">&lt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">canonical_sequence</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="n">IsoformAnnotationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">event_id</span><span class="si">}</span><span class="s2"> spans residues </span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">start</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">stop</span><span class="si">}</span><span class="s2">, "</span>
+            <span class="sa">f</span><span class="s2">"outside a sequence of length </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">canonical_sequence</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">original</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span>
+
+    <span class="n">canonical_region</span> <span class="o">=</span> <span class="n">canonical_sequence</span><span class="p">[</span><span class="n">event</span><span class="o">.</span><span class="n">start</span> <span class="p">:</span> <span class="n">event</span><span class="o">.</span><span class="n">stop</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">canonical_region</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span> <span class="o">!=</span> <span class="n">event</span><span class="o">.</span><span class="n">original</span><span class="o">.</span><span class="n">upper</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="n">IsoformAnnotationError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">event_id</span><span class="si">}</span><span class="s2"> says residues </span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">start</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">-</span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">stop</span><span class="si">}</span><span class="s2"> are "</span>
+            <span class="sa">f</span><span class="s2">"'</span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">original</span><span class="si">}</span><span class="s2">' but the canonical sequence has '</span><span class="si">{</span><span class="n">canonical_region</span><span class="si">}</span><span class="s2">'"</span>
+        <span class="p">)</span>
+
+
+<div class="viewcode-block" id="build_isoform_sequence">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Isoforms.build_isoform_sequence">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_isoform_sequence</span><span class="p">(</span><span class="n">canonical_sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">events</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">SpliceEvent</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Apply a set of splice events to the canonical sequence.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    canonical_sequence : str</span>
+<span class="sd">        The canonical (displayed) protein sequence.</span>
+<span class="sd">    events : sequence of SpliceEvent</span>
+<span class="sd">        Events that define the isoform, in any order. They must not overlap,</span>
+<span class="sd">        because every event's coordinates refer to the canonical sequence.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        The isoform sequence, in the same case as ``canonical_sequence`` for</span>
+<span class="sd">        unchanged regions and lower case for spliced-in residues.</span>
+
+<span class="sd">    Raises</span>
+<span class="sd">    ------</span>
+<span class="sd">    IsoformAnnotationError</span>
+<span class="sd">        If any event doesn't fit the sequence or two events overlap.</span>
+<span class="sd">    """</span>
+    <span class="n">ordered_events</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">events</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">event</span><span class="p">:</span> <span class="n">event</span><span class="o">.</span><span class="n">start</span><span class="p">)</span>
+
+    <span class="n">pieces</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">position</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">ordered_events</span><span class="p">:</span>
+        <span class="n">_check_event_fits</span><span class="p">(</span><span class="n">canonical_sequence</span><span class="p">,</span> <span class="n">event</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">event</span><span class="o">.</span><span class="n">start</span> <span class="o">&lt;</span> <span class="n">position</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="n">IsoformAnnotationError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">event_id</span><span class="si">}</span><span class="s2"> (from residue </span><span class="si">{</span><span class="n">event</span><span class="o">.</span><span class="n">start</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="mi">1</span><span class="si">}</span><span class="s2">) overlaps an "</span>
+                <span class="sa">f</span><span class="s2">"earlier splice event ending at residue </span><span class="si">{</span><span class="n">position</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+
+        <span class="c1"># keep everything up to the event, then swap in the isoform residues</span>
+        <span class="n">pieces</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">canonical_sequence</span><span class="p">[</span><span class="n">position</span> <span class="p">:</span> <span class="n">event</span><span class="o">.</span><span class="n">start</span><span class="p">])</span>
+        <span class="n">pieces</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">event</span><span class="o">.</span><span class="n">replacement</span><span class="o">.</span><span class="n">lower</span><span class="p">())</span>
+        <span class="n">position</span> <span class="o">=</span> <span class="n">event</span><span class="o">.</span><span class="n">stop</span>
+
+    <span class="n">pieces</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">canonical_sequence</span><span class="p">[</span><span class="n">position</span><span class="p">:])</span>
+    <span class="k">return</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span></div>
+
+
+
+<div class="viewcode-block" id="build_isoforms">
+<a class="viewcode-back" href="../../../api/internals.html#geeneus.backend.Isoforms.build_isoforms">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_isoforms</span><span class="p">(</span>
+    <span class="n">canonical_sequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+    <span class="n">descriptions</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">IsoformDescription</span><span class="p">],</span>
+    <span class="n">events_by_id</span><span class="p">:</span> <span class="n">Mapping</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">SpliceEvent</span><span class="p">],</span>
+    <span class="n">accession</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]:</span>
+<span class="w">    </span><span class="sd">"""Build every described isoform for a protein.</span>
+
+<span class="sd">    Isoforms that can't be built (missing or inconsistent annotation) are</span>
+<span class="sd">    skipped with a warning naming the isoform and the problem, rather than</span>
+<span class="sd">    failing the whole record.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    canonical_sequence : str</span>
+<span class="sd">        The canonical protein sequence (lower case, as stored by geeneus).</span>
+<span class="sd">    descriptions : sequence of IsoformDescription</span>
+<span class="sd">        The non-canonical isoforms listed in the record.</span>
+<span class="sd">    events_by_id : mapping of str to SpliceEvent</span>
+<span class="sd">        Every splice event in the record, keyed by its VSP ID.</span>
+<span class="sd">    accession : str</span>
+<span class="sd">        Accession of the record, used only in warning messages.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    dict of str to list of str</span>
+<span class="sd">        Maps each isoform ID (e.g. ``"P42685-2"``) to ``[name, sequence]``,</span>
+<span class="sd">        with the sequence in lower case. This is the format geeneus has always</span>
+<span class="sd">        returned from ``get_isoforms()``.</span>
+<span class="sd">    """</span>
+    <span class="n">isoforms</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+
+    <span class="k">for</span> <span class="n">description</span> <span class="ow">in</span> <span class="n">descriptions</span><span class="p">:</span>
+        <span class="n">missing_events</span> <span class="o">=</span> <span class="p">[</span><span class="n">event_id</span> <span class="k">for</span> <span class="n">event_id</span> <span class="ow">in</span> <span class="n">description</span><span class="o">.</span><span class="n">event_ids</span> <span class="k">if</span> <span class="n">event_id</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">events_by_id</span><span class="p">]</span>
+        <span class="k">if</span> <span class="n">missing_events</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+                <span class="s2">"Skipping isoform </span><span class="si">%s</span><span class="s2"> of </span><span class="si">%s</span><span class="s2">: its splice events </span><span class="si">%s</span><span class="s2"> aren't in the record"</span><span class="p">,</span>
+                <span class="n">description</span><span class="o">.</span><span class="n">isoform_id</span><span class="p">,</span>
+                <span class="n">accession</span><span class="p">,</span>
+                <span class="s2">", "</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">missing_events</span><span class="p">),</span>
+            <span class="p">)</span>
+            <span class="k">continue</span>
+
+        <span class="n">events</span> <span class="o">=</span> <span class="p">[</span><span class="n">events_by_id</span><span class="p">[</span><span class="n">event_id</span><span class="p">]</span> <span class="k">for</span> <span class="n">event_id</span> <span class="ow">in</span> <span class="n">description</span><span class="o">.</span><span class="n">event_ids</span><span class="p">]</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">sequence</span> <span class="o">=</span> <span class="n">build_isoform_sequence</span><span class="p">(</span><span class="n">canonical_sequence</span><span class="p">,</span> <span class="n">events</span><span class="p">)</span>
+        <span class="k">except</span> <span class="n">IsoformAnnotationError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span><span class="s2">"Skipping isoform </span><span class="si">%s</span><span class="s2"> of </span><span class="si">%s</span><span class="s2">: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">description</span><span class="o">.</span><span class="n">isoform_id</span><span class="p">,</span> <span class="n">accession</span><span class="p">,</span> <span class="n">error</span><span class="p">)</span>
+            <span class="k">continue</span>
+
+        <span class="n">isoforms</span><span class="p">[</span><span class="n">description</span><span class="o">.</span><span class="n">isoform_id</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="n">description</span><span class="o">.</span><span class="n">name</span><span class="p">,</span> <span class="n">sequence</span><span class="o">.</span><span class="n">lower</span><span class="p">()]</span>
+
+    <span class="k">return</span> <span class="n">isoforms</span></div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

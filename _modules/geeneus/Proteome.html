@@ -1,0 +1,961 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>geeneus.Proteome &mdash; geeneus 0.2.1</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=b86133f3" />
+      <link rel="stylesheet" type="text/css" href="../../_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../_static/documentation_options.js?v=37f418d5"></script>
+      <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../genindex.html" />
+    <link rel="search" title="Search" href="../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../index.html" class="icon icon-home">
+            geeneus
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Getting started</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">User guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../guide/accessions.html">Accessions and where they’re looked up</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guide/records.html">What’s in a record</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guide/batches.html">Looking up lots of proteins</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guide/datastore.html">Saving, loading and local files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guide/servers.html">Rate limits, retries and API keys</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guide/how_it_works.html">How it works</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../guide/quirks.html">Quirks and known limitations</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Reference</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../api/index.html">API reference</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">About the project</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../upgrading.html">Upgrading from 0.1.x</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../development.html">Working on geeneus</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../changelog.html">Changelog</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../index.html">geeneus</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">geeneus.Proteome</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for geeneus.Proteome</h1><div class="highlight"><pre>
+<span></span><span class="c1"># Public facing API for accessing protein information</span>
+<span class="c1">#</span>
+<span class="c1"># Copyright 2012-2026 by Alex Holehouse - see LICENSE for more info</span>
+<span class="c1"># Contact at alex.holehouse@wustl.edu</span>
+
+<span class="sd">"""Protein lookups by accession: the part of geeneus you actually use.</span>
+
+<span class="sd">Create a :class:`ProteinManager` and ask it about accessions. It works out</span>
+<span class="sd">which database to query, caches what comes back, and keeps every request</span>
+<span class="sd">within the servers' rate limits::</span>
+
+<span class="sd">    from geeneus import Proteome</span>
+
+<span class="sd">    manager = Proteome.ProteinManager("you@example.com")</span>
+<span class="sd">    manager.get_protein_name("P42685")</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Iterable</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Any</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">.backend.DataStructures</span><span class="w"> </span><span class="kn">import</span> <span class="n">CaseInsensitiveDict</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.backend.ProteinParser</span><span class="w"> </span><span class="kn">import</span> <span class="n">ProteinRequestParser</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Normalise an accession to an upper-case string.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    ID : object</span>
+<span class="sd">        Accession (GIs may be given as integers).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">        ``str(ID).upper()``.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="nb">str</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_upper_all</span><span class="p">(</span><span class="n">IDList</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Normalise a list of accessions to upper-case strings.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    IDList : iterable of object</span>
+<span class="sd">        Accessions.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    list of str</span>
+<span class="sd">        Upper-case accessions, in the same order.</span>
+<span class="sd">    """</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">)</span> <span class="k">for</span> <span class="n">ID</span> <span class="ow">in</span> <span class="n">IDList</span><span class="p">]</span>
+
+
+<div class="viewcode-block" id="ProteinManager">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager">[docs]</a>
+<span class="k">class</span><span class="w"> </span><span class="nc">ProteinManager</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Queryable, caching store of protein records.</span>
+
+<span class="sd">    Every per-accession method takes an accession in any supported format</span>
+<span class="sd">    (GI, RefSeq, UniProt, GenBank/EMBL/DDBJ protein ID or PDB chain), in any</span>
+<span class="sd">    case, downloads the record the first time it's needed and answers from</span>
+<span class="sd">    the cache after that.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    email : str or None</span>
+<span class="sd">        Your email address. NCBI asks for a contact address on every request</span>
+<span class="sd">        so they can get in touch before blocking a misbehaving script (see</span>
+<span class="sd">        https://www.ncbi.nlm.nih.gov/books/NBK25497/). ``None`` works too,</span>
+<span class="sd">        but please give one.</span>
+<span class="sd">    cache : bool, optional</span>
+<span class="sd">        If True (the default) each record is downloaded once and reused. If</span>
+<span class="sd">        False, every lookup goes back to the server (batch functions still</span>
+<span class="sd">        download each record only once per call).</span>
+<span class="sd">    retry : int, optional</span>
+<span class="sd">        How many times to retry a request that fails for a transient reason:</span>
+<span class="sd">        a timeout, a dropped connection or HTTP 408/429/5xx. Retries back off</span>
+<span class="sd">        exponentially (2, 4, 8 s and so on, capped at 60 s) and honour any</span>
+<span class="sd">        ``Retry-After`` header the server sends. Defaults to 3.</span>
+<span class="sd">    uniprotShortcut : bool, optional</span>
+<span class="sd">        If True (the default), UniProt accessions NCBI isn't expected to hold</span>
+<span class="sd">        (type code 7, see :meth:`get_ID_type`) go straight to UniProt. If</span>
+<span class="sd">        False, NCBI is always tried first.</span>
+<span class="sd">    api_key : str or None, optional</span>
+<span class="sd">        NCBI API key. Raises NCBI's limit from 3 to 10 requests per second</span>
+<span class="sd">        (see https://ncbiinsights.ncbi.nlm.nih.gov/2017/11/02/new-api-keys-for-the-e-utilities/).</span>
+
+<span class="sd">    Attributes</span>
+<span class="sd">    ----------</span>
+<span class="sd">    datastore : geeneus.backend.ProteinParser.ProteinRequestParser</span>
+<span class="sd">        The cache and lookup machinery behind the manager.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">email</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">cache</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">retry</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">3</span><span class="p">,</span>
+        <span class="n">uniprotShortcut</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="n">api_key</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span> <span class="o">=</span> <span class="n">ProteinRequestParser</span><span class="p">(</span><span class="n">email</span><span class="p">,</span> <span class="n">cache</span><span class="p">,</span> <span class="n">retry</span><span class="p">,</span> <span class="n">shortcut</span><span class="o">=</span><span class="n">uniprotShortcut</span><span class="p">,</span> <span class="n">api_key</span><span class="o">=</span><span class="n">api_key</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">error_status</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">error</span><span class="p">()</span>
+
+    <span class="c1"># ----------------------------------------------------------------------</span>
+    <span class="c1"># Datastore-wide functions (not tied to a specific accession)</span>
+
+<div class="viewcode-block" id="ProteinManager.keys">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.keys">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">keys</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""List the accessions held in the datastore.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of str</span>
+<span class="sd">            Upper-case accessions, as they're stored. UniProt isoform IDs are</span>
+<span class="sd">            stored under their canonical accession (``P42685-2`` becomes</span>
+<span class="sd">            ``P42685``) and PDB IDs under the GI they translate to.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">keys</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.accession_classes">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.accession_classes">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">accession_classes</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""List the accession type names :meth:`get_other_accessions` can report.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of str</span>
+<span class="sd">            Each type name once, plus ``"Swissprot-Locus"`` for UniProt</span>
+<span class="sd">            entry names such as ``FRK_HUMAN``.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">accession_classes</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.has_key">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.has_key">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">has_key</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Check whether a record is already in the datastore.</span>
+
+<span class="sd">        Never downloads anything.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool</span>
+<span class="sd">            True if the record has been fetched (or loaded) already.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">has_key</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.error">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.error">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">error</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Check whether a stored record hit an error when it was downloaded.</span>
+
+<span class="sd">        Never downloads anything.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool or None</span>
+<span class="sd">            True if fetching the record failed (e.g. the server was</span>
+<span class="sd">            unreachable even after retrying), False if it didn't, and None</span>
+<span class="sd">            if the record hasn't been fetched yet or the accession is</span>
+<span class="sd">            invalid.</span>
+<span class="sd">        """</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_stored_record</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">record</span><span class="o">.</span><span class="n">error</span><span class="p">()</span> <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.exists">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.exists">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">exists</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Check whether a stored record turned out to be a real protein record.</span>
+
+<span class="sd">        Never downloads anything.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        bool or None</span>
+<span class="sd">            True if the database returned a protein record, False if we</span>
+<span class="sd">            asked and it had none (or the lookup failed), and None if the</span>
+<span class="sd">            record hasn't been fetched yet or the accession is invalid.</span>
+<span class="sd">        """</span>
+        <span class="n">record</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_stored_record</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">record</span><span class="o">.</span><span class="n">exists</span><span class="p">()</span> <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.purge">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.purge">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">purge</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Empty the datastore.</span>
+
+<span class="sd">        Handy in long-running scripts, where the cache would otherwise keep</span>
+<span class="sd">        every record ever fetched in memory.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">purge_data_store</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.datastore_size">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.datastore_size">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">datastore_size</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Count the records in the datastore.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        int</span>
+<span class="sd">            Number of stored records, including ones that turned out not to</span>
+<span class="sd">            exist (they're cached too, so we don't ask again).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">datastore_size</span><span class="p">()</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.load_local_uniprot_xml">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.load_local_uniprot_xml">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load_local_uniprot_xml</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Load every entry from a UniProt XML file into the datastore.</span>
+
+<span class="sd">        The file is read incrementally, so big downloads don't need to fit in</span>
+<span class="sd">        memory. No network requests are made, apart from InterPro if you later</span>
+<span class="sd">        ask for domains.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        filename : str or Path</span>
+<span class="sd">            UniProt XML file (e.g. a download from https://www.uniprot.org).</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        int</span>
+<span class="sd">            Number of entries loaded. Each one is stored under its primary</span>
+<span class="sd">            accession; unusable entries are skipped with a warning.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">loadfile</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.save_datastore">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.save_datastore">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">save_datastore</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Save the datastore to disk.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        filename : str or Path</span>
+<span class="sd">            Where to save it. ``.pi`` is appended unless the name already</span>
+<span class="sd">            ends with it.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        Path</span>
+<span class="sd">            The file written.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">save_datastore</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.load_datastore">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.load_datastore">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load_datastore</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Replace the datastore with one written by :meth:`save_datastore`.</span>
+
+<span class="sd">        Only load files you created yourself: datastores are pickles, and</span>
+<span class="sd">        unpickling a file can run arbitrary code.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        filename : str or Path</span>
+<span class="sd">            File written by :meth:`save_datastore`.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        TypeError</span>
+<span class="sd">            If the file doesn't contain a geeneus datastore.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">load_datastore</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.load_datatore">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.load_datatore">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">load_datatore</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">filename</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Misspelled alias of :meth:`load_datastore`, kept so old scripts keep working.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        filename : str or Path</span>
+<span class="sd">            File written by :meth:`save_datastore`.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">load_datastore</span><span class="p">(</span><span class="n">filename</span><span class="p">)</span></div>
+
+
+    <span class="c1"># ----------------------------------------------------------------------</span>
+    <span class="c1"># Per-accession functions. Each downloads the record if it isn't loaded,</span>
+    <span class="c1"># and returns None if there's no usable record.</span>
+
+<div class="viewcode-block" id="ProteinManager.get_record_source">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_record_source">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_record_source</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Say which database a record came from.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            ``"NCBI"`` or ``"UniProt"``.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_protein_source</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_record_creation_date">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_record_creation_date">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_record_creation_date</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the date the record was created.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            The date as the source database writes it: ``"01-NOV-1995"``</span>
+<span class="sd">            for NCBI records and ``"1995-11-01"`` for UniProt ones.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_creation_date</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_protein_name">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_protein_name">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_protein_name</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the protein's name.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            The name. For NCBI records it's the record's definition line</span>
+<span class="sd">            (e.g. ``"p21 [Homo sapiens]"``), except for the Swiss-Prot</span>
+<span class="sd">            records NCBI mirrors, where it's everything after</span>
+<span class="sd">            ``RecName: Full=`` (so it can include ``AltName`` sections too).</span>
+<span class="sd">            For UniProt records it's the recommended (or submitted) full</span>
+<span class="sd">            name.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_record_version">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_record_version">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_record_version</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the record's sequence version.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            The version number as a string (``"1"`` for unversioned records).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_record_version</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_protein_sequence">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_protein_sequence">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_protein_sequence</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the primary amino acid sequence.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession. Isoform IDs (``P42685-2``) give the canonical</span>
+<span class="sd">            sequence; use :meth:`get_isoforms` for the isoform itself.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            The sequence, in lower case.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_sequence</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_raw_xml">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_raw_xml">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_raw_xml</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Any</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the raw record behind an accession.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        object or None</span>
+<span class="sd">            For NCBI records, the parsed GBSeq record (a dictionary-like</span>
+<span class="sd">            ``Bio.Entrez`` object, so ``record["GBSeq_moltype"]`` works). For</span>
+<span class="sd">            UniProt records, the entry's XML as a string.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_raw_xml</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_variants">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_variants">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_variants</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the protein's annotated sequence variants.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of dict or None</span>
+<span class="sd">            One dictionary per variant (a variant listing several</span>
+<span class="sd">            alternative residues gives one dictionary each), with keys:</span>
+
+<span class="sd">            ``location``</span>
+<span class="sd">                1-based position of the first changed residue (int).</span>
+<span class="sd">            ``original``</span>
+<span class="sd">                Original residue(s), upper case. For deletions this is the</span>
+<span class="sd">                whole deleted segment.</span>
+<span class="sd">            ``mutant``</span>
+<span class="sd">                Replacement residue(s), or ``"-"`` for a deletion.</span>
+<span class="sd">            ``type``</span>
+<span class="sd">                ``"Deletion"``, ``"Insertion"``, ``"Insertion &amp; substitution"``,</span>
+<span class="sd">                ``"Deletion &amp; substitution"``, ``"Substitution (single)"``,</span>
+<span class="sd">                ``"Substitution (double)"`` or ``"Substitution (N)"``.</span>
+<span class="sd">            ``variant``</span>
+<span class="sd">                ``"Original -&gt; Mutant"`` summary (empty for deletions).</span>
+<span class="sd">            ``notes``</span>
+<span class="sd">                The record's annotation text (its format depends on the</span>
+<span class="sd">                source database).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_variants</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_geneID">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_geneID">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_geneID</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the NCBI GeneID of the gene encoding the protein.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            The GeneID, or ``""`` if the record doesn't give one.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_geneID</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_gene_name">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_gene_name">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_gene_name</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the name of the gene encoding the protein.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            The gene name, or ``""`` if the record doesn't give one.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_gene_name</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_gene_locus">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_gene_locus">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_gene_locus</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get where the protein's gene sits in the genome.</span>
+
+<span class="sd">        The locus comes from NCBI's Gene database, looked up by the record's</span>
+<span class="sd">        GeneID (see :meth:`get_geneID`). So it's the same whichever database</span>
+<span class="sd">        the record came from, and every isoform of a gene shares it. The</span>
+<span class="sd">        first call for each gene makes one request to NCBI and the answer's</span>
+<span class="sd">        cached; :meth:`batch_get_gene_locus` looks up lots of genes together.</span>
+<span class="sd">        Loci aren't saved by :meth:`save_datastore`.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict or None</span>
+<span class="sd">            A dictionary with keys:</span>
+
+<span class="sd">            ``gene_id``</span>
+<span class="sd">                The GeneID it was looked up by (str).</span>
+<span class="sd">            ``chromosome``</span>
+<span class="sd">                e.g. ``"22"``. ``"X, Y"`` for genes in the pseudoautosomal</span>
+<span class="sd">                regions, and ``""`` if NCBI doesn't give one (e.g. viruses).</span>
+<span class="sd">            ``map_location``</span>
+<span class="sd">                The cytogenetic band, e.g. ``"22q11.22"`` (``""`` if NCBI</span>
+<span class="sd">                doesn't give one).</span>
+<span class="sd">            ``locations``</span>
+<span class="sd">                One dictionary per place the gene is annotated on the current</span>
+<span class="sd">                reference assembly. Usually that's one, but pseudoautosomal</span>
+<span class="sd">                genes have two and unannotated genes none. Each has:</span>
+
+<span class="sd">                ``chromosome``</span>
+<span class="sd">                    e.g. ``"22"``.</span>
+<span class="sd">                ``accession``</span>
+<span class="sd">                    The chromosome's sequence accession, e.g.</span>
+<span class="sd">                    ``"NC_000022.11"``.</span>
+<span class="sd">                ``start``, ``stop``</span>
+<span class="sd">                    1-based, inclusive (int). ``start`` is always the smaller,</span>
+<span class="sd">                    whichever strand the gene is on.</span>
+<span class="sd">                ``strand``</span>
+<span class="sd">                    ``"+"`` or ``"-"``.</span>
+<span class="sd">                ``exon_count``</span>
+<span class="sd">                    Number of exons (int).</span>
+
+<span class="sd">            None if there's no record, the record has no GeneID (common for</span>
+<span class="sd">            GenBank-only and viral proteins), or NCBI Gene couldn't supply the</span>
+<span class="sd">            locus (asking again later will retry).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_gene_locus</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_taxonomy">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_taxonomy">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_taxonomy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the source organism's lineage.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of str or None</span>
+<span class="sd">            Lineage from the root down (e.g. ``["eukaryota", "metazoa",</span>
+<span class="sd">            ...]``), lower case whichever database it came from.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_taxonomy</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_domains">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_domains">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_domains</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the protein's Pfam domains.</span>
+
+<span class="sd">        NCBI records carry their Pfam annotations, so those are free. UniProt</span>
+<span class="sd">        records don't, so the first call for a UniProt-derived record makes</span>
+<span class="sd">        one request to InterPro (Pfam's home since the Pfam website was</span>
+<span class="sd">        retired) and caches the answer.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of dict or None</span>
+<span class="sd">            One dictionary per domain, sorted by start position, with keys:</span>
+
+<span class="sd">            ``start``</span>
+<span class="sd">                1-based start position (int).</span>
+<span class="sd">            ``stop``</span>
+<span class="sd">                1-based end position, inclusive (int).</span>
+<span class="sd">            ``type``</span>
+<span class="sd">                Always ``"pfam"``.</span>
+<span class="sd">            ``accession``</span>
+<span class="sd">                The protein accession the domain was annotated on.</span>
+<span class="sd">            ``label``</span>
+<span class="sd">                The Pfam family's short name, e.g. ``"SH2"``.</span>
+
+<span class="sd">            None if there's no record, or if InterPro couldn't be reached</span>
+<span class="sd">            (asking again later will retry).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_domains</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_species">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_species">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_species</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the species the protein comes from.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            Scientific name, e.g. ``"Homo sapiens"``.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_species</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_host">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_host">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_host</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the host organism of a viral protein.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or None</span>
+<span class="sd">            e.g. ``"Homo sapiens (Human)"``, or ``"N/A"`` for non-viral</span>
+<span class="sd">            proteins.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_host</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_other_accessions">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_other_accessions">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_other_accessions</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the other accessions the protein is known by.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list of (str, str) or None</span>
+<span class="sd">            Sorted ``(accession type, accession)`` pairs. Types come from the</span>
+<span class="sd">            vocabulary in :meth:`accession_classes`. UniProt records list far</span>
+<span class="sd">            more cross-references (EMBL/GenBank protein IDs, RefSeq) than</span>
+<span class="sd">            NCBI's copies do.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_other_accessions</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_protein_sequence_length">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_protein_sequence_length">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_protein_sequence_length</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the length of the primary sequence.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        int or None</span>
+<span class="sd">            Number of residues.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_protein_sequence_length</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_ID_type">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_ID_type">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_ID_type</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span> <span class="o">|</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Work out what kind of accession something is, without looking it up.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list</span>
+<span class="sd">            ``[type code, type name]``. Codes: -2 IPI (retired, can't be</span>
+<span class="sd">            looked up), -1 unknown, 0 GI, 1 RefSeq, 2 UniProt (mirrored by</span>
+<span class="sd">            NCBI), 3 DDBJ, 4 GenBank, 5 EMBL, 6 PDB and 7 UniProt (not</span>
+<span class="sd">            mirrored by NCBI).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_ID_type</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.get_isoforms">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.get_isoforms">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_isoforms</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ID</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Get the protein's alternative isoforms.</span>
+
+<span class="sd">        Isoform sequences are rebuilt from the record's splice-variant</span>
+<span class="sd">        annotations, so this never needs an extra request.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        ID : str or int</span>
+<span class="sd">            Accession.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        dict or None</span>
+<span class="sd">            Maps each isoform ID (e.g. ``"P42685-2"``) to ``[isoform name,</span>
+<span class="sd">            sequence]``, sequence in lower case. The canonical isoform isn't</span>
+<span class="sd">            included, and isoforms whose annotation doesn't fit the sequence</span>
+<span class="sd">            are left out with a warning.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_isoforms</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">ID</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.run_translation">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.run_translation">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">run_translation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">Acc</span><span class="p">:</span> <span class="nb">object</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span> <span class="o">|</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Translate an accession (usually a PDB chain) into a GI.</span>
+
+<span class="sd">        Uses NCBI's esearch; successful translations are cached.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        Acc : str</span>
+<span class="sd">            Accession, e.g. ``"2YMB_A"``.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str or int</span>
+<span class="sd">            The GI, or -1 if the search failed or didn't match exactly one</span>
+<span class="sd">            protein (a bare PDB ID like ``"2YMB"`` matches every chain).</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">translate_Asc2GI</span><span class="p">(</span><span class="n">_upper</span><span class="p">(</span><span class="n">Acc</span><span class="p">))</span></div>
+
+
+    <span class="c1"># ----------------------------------------------------------------------</span>
+    <span class="c1"># Batch functions. Records are fetched in as few requests as possible and</span>
+    <span class="c1"># results come back in a read-only, case-insensitive dictionary.</span>
+
+<div class="viewcode-block" id="ProteinManager.batch_get_protein_sequence">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.batch_get_protein_sequence">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">batch_get_protein_sequence</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">IDList</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">CaseInsensitiveDict</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Get the sequences of many proteins in as few requests as possible.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        IDList : iterable of str or int</span>
+<span class="sd">            Accessions.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        CaseInsensitiveDict</span>
+<span class="sd">            Read-only ``{accession: sequence}``; ``None`` for accessions with</span>
+<span class="sd">            no usable record.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">batchFetch</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_sequence</span><span class="p">,</span> <span class="n">_upper_all</span><span class="p">(</span><span class="n">IDList</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.batch_get_protein_name">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.batch_get_protein_name">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">batch_get_protein_name</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">IDList</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">CaseInsensitiveDict</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Get the names of many proteins in as few requests as possible.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        IDList : iterable of str or int</span>
+<span class="sd">            Accessions.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        CaseInsensitiveDict</span>
+<span class="sd">            Read-only ``{accession: protein name}``; ``None`` for accessions</span>
+<span class="sd">            with no usable record.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">batchFetch</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_protein_name</span><span class="p">,</span> <span class="n">_upper_all</span><span class="p">(</span><span class="n">IDList</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.batch_get_variants">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.batch_get_variants">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">batch_get_variants</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">IDList</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">CaseInsensitiveDict</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Get the variants of many proteins in as few requests as possible.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        IDList : iterable of str or int</span>
+<span class="sd">            Accessions.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        CaseInsensitiveDict</span>
+<span class="sd">            Read-only ``{accession: variant list}`` (see</span>
+<span class="sd">            :meth:`get_variants` for the format); ``None`` for accessions</span>
+<span class="sd">            with no usable record.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">batchFetch</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">get_variants</span><span class="p">,</span> <span class="n">_upper_all</span><span class="p">(</span><span class="n">IDList</span><span class="p">))</span></div>
+
+
+<div class="viewcode-block" id="ProteinManager.batch_get_gene_locus">
+<a class="viewcode-back" href="../../api/proteome.html#geeneus.Proteome.ProteinManager.batch_get_gene_locus">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">batch_get_gene_locus</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">IDList</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">object</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">CaseInsensitiveDict</span><span class="p">[</span><span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">Any</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Get the gene loci of many proteins in as few requests as possible.</span>
+
+<span class="sd">        The records are fetched in batches as usual, then every gene they</span>
+<span class="sd">        name is looked up in NCBI Gene together (up to 200 genes per</span>
+<span class="sd">        request), so isoforms of one gene cost a single lookup.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        IDList : iterable of str or int</span>
+<span class="sd">            Accessions.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        CaseInsensitiveDict</span>
+<span class="sd">            Read-only ``{accession: locus}`` (see :meth:`get_gene_locus` for</span>
+<span class="sd">            the format); ``None`` where there's no locus.</span>
+<span class="sd">        """</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">datastore</span><span class="o">.</span><span class="n">batch_fetch_gene_loci</span><span class="p">(</span><span class="n">_upper_all</span><span class="p">(</span><span class="n">IDList</span><span class="p">))</span></div>
+</div>
+
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2012-2026, Alex Holehouse.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
